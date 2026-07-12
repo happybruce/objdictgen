@@ -220,7 +220,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                     raise ValueError(("\nDomain variable not initialized1\nindex : 0x%04X\nsubindex : 0x00")%index)
             texts["subIndexType"] = typeinfos[0]
             if subentry_infos["access"].upper() == "CONST":
-                texts["subIndexType"] = "const CONSTSTORE " + texts["subIndexType"]
+                texts["subIndexType"] = "const " + texts["subIndexType"]
             if typeinfos[1] is not None:
                 if params_infos["buffer_size"] != "":
                     texts["suffixe"] = "[%s]"%params_infos["buffer_size"]
@@ -248,7 +248,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                 texts["value"] = values[0]
             texts["subIndexType"] = typeinfos[0]
             if subentry_infos["access"].upper() == "CONST":
-                texts["subIndexType"] = "const CONSTSTORE " + texts["subIndexType"]
+                texts["subIndexType"] = "const " + texts["subIndexType"]
             strIndex += "                    %(subIndexType)s %(NodeName)s_highestSubIndex_obj%(index)04X = %(value)d; /* number of subindex - 1*/\n"%texts
             
             # Entry type is ARRAY
@@ -258,13 +258,13 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                 typeinfos = GetValidTypeInfos(typename, values[1:])
                 texts["subIndexType"] = typeinfos[0]
                 if subentry_infos["access"].upper() == "CONST":
-                    texts["subIndexType"] = "const CONSTSTORE " + texts["subIndexType"]
+                    texts["subIndexType"] = "const " + texts["subIndexType"]
 
                 if typeinfos[1] is not None:
                     texts["suffixe"] = "[%d]"%typeinfos[1]
                     texts["type_suffixe"] = "*"
                     if subentry_infos["access"].upper() == "CONST":
-                        texts["type_suffixe"] += " const CONSTSTORE "
+                        texts["type_suffixe"] += " const "
                 else:
                     texts["suffixe"] = ""
                     texts["type_suffixe"] = ""
@@ -287,7 +287,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                             if len(value) == 2 and typename == "DOMAIN":
                                 raise ValueError("\nDomain variable not initialized2\nindex : 0x%04X\nsubindex : 0x%02X"%(index, subIndex))
                             if subentry_infos["access"].upper() == "CONST" and typeinfos[2] == "visible_string":
-                                mappedVariableContent += "  (const CONSTSTORE char[]){%s}%s%s\n"%(value, sep, comment)
+                                mappedVariableContent += "  (const char[]){%s}%s%s\n"%(value, sep, comment)
                             else:
                                 mappedVariableContent += "  %s%s%s\n"%(value, sep, comment)
                     mappedVariableContent += "};\n"
@@ -314,7 +314,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                         typeinfos = GetValidTypeInfos(typename, [values[subIndex]])
                         texts["subIndexType"] = typeinfos[0]
                         if subentry_infos["access"].upper() == "CONST":
-                           texts["subIndexType"] = "const CONSTSTORE " + texts["subIndexType"]
+                           texts["subIndexType"] = "const " + texts["subIndexType"]
 
                         if typeinfos[1] is not None:
                             if params_infos["buffer_size"] != "": 
@@ -328,8 +328,8 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                         if index in variablelist:
                             strDeclareHeader += "extern "
                             if subentry_infos["access"].upper() == "CONST":
-                                mappedVariableContent += "const CONSTSTORE "
-                                strDeclareHeader += "const CONSTSTORE "
+                                mappedVariableContent += "const "
+                                strDeclareHeader += "const "
                             strDeclareHeader += "%(subIndexType)s %(parent)s_%(name)s%(suffixe)s;    /* Mapped at index 0x%(index)04X, subindex 0x%(subIndex)02X */\n"%texts
                             mappedVariableContent += "%(subIndexType)s %(parent)s_%(name)s%(suffixe)s = %(value)s;    /* Mapped at index 0x%(index)04X, subindex 0x%(subIndex)02X */\n"%texts
                         else:
@@ -349,7 +349,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
             indexCallbacks[index] = "*callbacks = %s_callbacks; "%name
         else:
             indexCallbacks[index] = ""
-        strIndex += "                    const CONSTSTORE subindex %(NodeName)s_Index%(index)04X[] = \n                    {\n"%texts
+        strIndex += "                    const subindex %(NodeName)s_Index%(index)04X[] = \n                    {\n"%texts
         for subIndex in range(len(values)):
             subentry_infos = Node.GetSubentryInfos(index, subIndex)
             params_infos = Node.GetParamsEntry(index,subIndex)
@@ -423,7 +423,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                       NULL,
                       NULL,
                     };
-                    const CONSTSTORE subindex %(NodeName)s_Index1003[] = 
+                    const subindex %(NodeName)s_Index1003[] = 
                     {
                       { RW, valueRange_EMC, sizeof (UNS8), .pObject=(void*)&%(NodeName)s_highestSubIndex_obj1003 },
                       { RO, uint32, sizeof (UNS32), .pObject=(void*)&%(NodeName)s_obj1003[0] }
@@ -498,7 +498,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
     maxPDOtransmit = 0
     for i, index in enumerate(listIndex):
         texts["index"] = index
-        strDeclareIndex += "  { (const CONSTSTORE subindex* const)%(NodeName)s_Index%(index)04X, sizeof(%(NodeName)s_Index%(index)04X)/sizeof(%(NodeName)s_Index%(index)04X[0]), 0x%(index)04X },\n"%texts
+        strDeclareIndex += "  { (const subindex* const)%(NodeName)s_Index%(index)04X, sizeof(%(NodeName)s_Index%(index)04X)/sizeof(%(NodeName)s_Index%(index)04X[0]), 0x%(index)04X },\n"%texts
         strDeclareSwitch += f"		case 0x%04X: i = %d; %sbreak;\n"%(index, i, indexCallbacks[index])
         for cat, idx_min, idx_max in categories:
             if idx_min <= index <= idx_max:
@@ -509,7 +509,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                     maxPDOtransmit += 1
     texts["maxPDOtransmit"] = max(1, maxPDOtransmit)
     for index_cat in index_categories:
-        strQuickIndex += f"\nconst CONSTSTORE quick_index {texts['NodeName']}_{index_cat} = {{\n"
+        strQuickIndex += f"\nconst quick_index {texts['NodeName']}_{index_cat} = {{\n"
         sep = ","
         for i, (cat, idx_min, idx_max) in enumerate(categories):
             if i == len(categories) - 1:
@@ -578,13 +578,13 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 """ + pointedVariableContent
 
     fileContent += """
-const CONSTSTORE indextable %(NodeName)s_objdict[] = 
+const indextable %(NodeName)s_objdict[] = 
 {
 """%texts
     fileContent += strDeclareIndex
     fileContent += """};
 
-const CONSTSTORE indextable * %(NodeName)s_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks)
+const indextable * %(NodeName)s_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks)
 {
 	int i;
 	*callbacks = NULL;
@@ -611,7 +611,7 @@ s_PDO_status %(NodeName)s_PDO_status[%(maxPDOtransmit)d] = {"""%texts
 
     fileContent += strQuickIndex
     fileContent += """
-const CONSTSTORE UNS16 %(NodeName)s_ObjdictSize = sizeof(%(NodeName)s_objdict)/sizeof(%(NodeName)s_objdict[0]); 
+const UNS16 %(NodeName)s_ObjdictSize = sizeof(%(NodeName)s_objdict)/sizeof(%(NodeName)s_objdict[0]); 
 
 CO_Data %(NodeName)s_ObjDictData = CANOPEN_NODE_DATA_INITIALIZER(%(NodeName)s);
 
@@ -630,7 +630,7 @@ CO_Data %(NodeName)s_ObjDictData = CANOPEN_NODE_DATA_INITIALIZER(%(NodeName)s);
 
 /* Prototypes of function provided by object dictionnary */
 UNS32 %(NodeName)s_valueRangeTest (UNS8 typeValue, void * value);
-const CONSTSTORE indextable * %(NodeName)s_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks);
+const indextable * %(NodeName)s_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks);
 """%texts
 
     if texts["iam_a_slave"]:
