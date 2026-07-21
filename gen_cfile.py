@@ -26,9 +26,9 @@ from types import *
 
 import re, os
 
-word_model = re.compile('([a-zA-Z_0-9]*)')
-type_model = re.compile('([\_A-Z]*)([0-9]*)')
-range_model = re.compile('([\_A-Z]*)([0-9]*)\[([\-0-9]*)-([\-0-9]*)\]')
+word_model = re.compile(r'([a-zA-Z_0-9]*)')
+type_model = re.compile(r'([_A-Z]*)([0-9]*)')
+range_model = re.compile(r'([_A-Z]*)([0-9]*)\[([\-0-9]*)-([\-0-9]*)\]')
 
 categories = [("SDO_SVR", 0x1200, 0x127F), ("SDO_CLT", 0x1280, 0x12FF),
               ("PDO_RCV", 0x1400, 0x15FF), ("PDO_RCV_MAP", 0x1600, 0x17FF),

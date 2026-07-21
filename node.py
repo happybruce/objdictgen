@@ -391,7 +391,7 @@ def FindIndex(index, mappingdictionary):
 #                           Formating Name of an Entry
 #-------------------------------------------------------------------------------
 
-name_model = re.compile('(.*)\[(.*)\]')
+name_model = re.compile(r'(.*)\[(.*)\]')
 
 """
 Format the text given with the index and subindex defined

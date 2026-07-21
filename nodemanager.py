@@ -33,8 +33,19 @@ import os, re, codecs
 
 UndoBufferLength = 20
 
-type_model = re.compile('([\_A-Z]*)([0-9]*)')
-range_model = re.compile('([\_A-Z]*)([0-9]*)\[([\-0-9]*)-([\-0-9]*)\]')
+type_model = re.compile(r'([_A-Z]*)([0-9]*)')
+range_model = re.compile(r'([_A-Z]*)([0-9]*)\[([\-0-9]*)-([\-0-9]*)\]')
+
+# Names expected by .prf profile files (for example rec/array/var).
+PROFILE_EXEC_SCOPE = {
+    "nosub": nosub,
+    "var": var,
+    "array": array,
+    "rec": rec,
+    "plurivar": plurivar,
+    "pluriarray": pluriarray,
+    "plurirec": plurirec,
+}
 
 # ID for the file viewed
 CurrentID = 0
@@ -211,11 +222,11 @@ class NodeManager:
                     # Charging DS-302 profile if choosen by user
                     if os.path.isfile(DS302Path):
                         try:
-                            profile_scope = {}
+                            profile_scope = PROFILE_EXEC_SCOPE.copy()
                             with open(DS302Path, "rb") as profile_file:
                                 exec(compile(profile_file.read(), DS302Path, 'exec'), profile_scope)
                             self.CurrentNode.SetDS302Profile(profile_scope["Mapping"])
-                            self.CurrentNode.ExtendSpecificMenu(profile_scope["AddMenuEntries"])
+                            self.CurrentNode.ExtendSpecificMenu(profile_scope.get("AddMenuEntries", []))
                         except Exception:
                             return "Problem with DS-302! Syntax Error."
                     else:
@@ -257,12 +268,12 @@ class NodeManager:
         if profile != "None":
             # Try to charge the profile given
             try:
-                profile_scope = {}
+                profile_scope = PROFILE_EXEC_SCOPE.copy()
                 with open(filepath, "rb") as profile_file:
                     exec(compile(profile_file.read(), filepath, 'exec'), profile_scope)
                 node.SetProfileName(profile)
                 node.SetProfile(profile_scope["Mapping"])
-                node.SetSpecificMenu(profile_scope["AddMenuEntries"])
+                node.SetSpecificMenu(profile_scope.get("AddMenuEntries", []))
                 return None
             except Exception:
                 return "Syntax Error\nBad OD Profile file!"
