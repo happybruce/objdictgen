@@ -33,24 +33,21 @@ ColSizes = [75, 250, 150, 125, 100, 60, 250, 60]
 ColAlignements = [wx.ALIGN_CENTER, wx.ALIGN_LEFT, wx.ALIGN_CENTER, wx.ALIGN_RIGHT, wx.ALIGN_CENTER, wx.ALIGN_CENTER, wx.ALIGN_LEFT, wx.ALIGN_LEFT]
 
 def GetAccessList(write=True):
-    _ = lambda x : x
     if write:
         return ["Read Only", "Write Only", "Read/Write", "Const"]
     return ["Read Only", "Read/Write", "Const"]
-AccessList = ",".join(map(_, GetAccessList()))
-RAccessList = ",".join(map(_, GetAccessList(False)))
-ACCESS_LIST_DICT = dict([(_(access), access) for access in GetAccessList()])
+AccessList = ",".join(GetAccessList())
+RAccessList = ",".join(GetAccessList(False))
+ACCESS_LIST_DICT = dict((access, access) for access in GetAccessList())
 
 def GetBoolList():
-    _ = lambda x : x
     return ["True", "False"]
-BoolList = ",".join(map(_, GetBoolList()))
-BOOL_LIST_DICT = dict([(_(bool), bool) for bool in GetBoolList()])
+BoolList = ",".join(GetBoolList())
+BOOL_LIST_DICT = dict((value, value) for value in GetBoolList())
 
 def GetOptionList():
-    _ = lambda x : x
     return ["Yes", "No"]
-OptionList = ",".join(map(_, GetOptionList()))
+OptionList = ",".join(GetOptionList())
 OPTION_LIST_DICT = dict([(option, option) for option in GetOptionList()])
 
 [USER_TYPE, SDO_SERVER, SDO_CLIENT, 
@@ -428,6 +425,7 @@ class EditingPanel(wx.SplitterWindow):
         wx.SplitterWindow.__init__(self, id=ID_EDITINGPANEL,
               name='MainSplitter', parent=prnt, pos=wx.Point(0, 0),
               size=wx.Size(-1, -1), style=wx.SP_LIVE_UPDATE|wx.SP_3D|wx.CLIP_CHILDREN)
+        self.SetFont(GetUIFont())
         self._init_utils()
         
         self.PartList = wx.ListBox(choices=[], id=ID_EDITINGPANELPARTLIST,
@@ -460,8 +458,8 @@ class EditingPanel(wx.SplitterWindow):
         # self.SubindexGrid.SetLabelFont(wx.Font(10, 77, wx.NORMAL, wx.NORMAL,
         #       False, 'Sans'))
         # TODO: check detail of wx.Font
-        self.SubindexGrid.SetFont(wx.Font( wx.FontInfo(12).FaceName('Sans')) )
-        self.SubindexGrid.SetLabelFont(wx.Font( wx.FontInfo(10).FaceName('Sans')) )
+        self.SubindexGrid.SetFont(GetUIFont())
+        self.SubindexGrid.SetLabelFont(GetUILabelFont())
         self.SubindexGrid.Bind(wx.grid.EVT_GRID_CELL_CHANGED,
               self.OnSubindexGridCellChange)
         self.SubindexGrid.Bind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK,

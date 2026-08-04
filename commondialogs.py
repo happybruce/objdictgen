@@ -28,7 +28,22 @@ import os
 
 from node import BE_to_LE, LE_to_BE
 
+_ = wx.GetTranslation
+
 ScriptDirectory = os.path.split(__file__)[0]
+
+def MakeMonospaceFont(point_size):
+    font = wx.Font(point_size, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
+    for face_name in ("Consolas", "Cascadia Mono", "Lucida Console", "Courier New"):
+        if font.SetFaceName(face_name):
+            break
+    return font
+
+def GetUIFont(point_size=11):
+    return MakeMonospaceFont(point_size)
+
+def GetUILabelFont(point_size=11):
+    return MakeMonospaceFont(point_size)
 
 #-------------------------------------------------------------------------------
 #                          Editing Communication Dialog
@@ -110,6 +125,7 @@ class CommunicationDialog(wx.Dialog):
               name='CommunicationDialog', parent=prnt, pos=wx.Point(234, 216),
               size=wx.Size(726, 437), style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER,
               title=('Edit Communication Profile'))
+        self.SetFont(GetUIFont())
         self.SetClientSize(wx.Size(726, 437))
 
         self.staticText1 = wx.StaticText(id=ID_COMMUNICATIONDIALOGSTATICTEXT1,
@@ -273,6 +289,7 @@ class MapVariableDialog(wx.Dialog):
               name='CommunicationDialog', parent=prnt, pos=wx.Point(376, 223),
               size=wx.Size(444, 186), style=wx.DEFAULT_DIALOG_STYLE,
               title=('Add Map Variable'))
+        self.SetFont(GetUIFont())
         self.SetClientSize(wx.Size(444, 186))
 
         self.staticText1 = wx.StaticText(id=ID_MAPVARIABLEDIALOGSTATICTEXT1,
@@ -473,6 +490,7 @@ class UserTypeDialog(wx.Dialog):
         wx.Dialog.__init__(self, id=ID_USERTYPEDIALOG, name='UserTypeDialog',
               parent=prnt, pos=wx.Point(376, 223), size=wx.Size(444, 210),
               style=wx.DEFAULT_DIALOG_STYLE, title=('Add User Type'))
+        self.SetFont(GetUIFont())
         self.SetClientSize(wx.Size(444, 210))
 
         self.staticText1 = wx.StaticText(id=ID_USERTYPEDIALOGSTATICTEXT1,
@@ -644,9 +662,8 @@ class UserTypeDialog(wx.Dialog):
 ] = [wx.NewIdRef() for _init_ctrls in range(11)]
 
 def GetNodeTypes():
-    _ = lambda x : x
     return ["master", "slave"]
-NODE_TYPES_DICT = dict([(_(node_type), node_type) for node_type in GetNodeTypes()])
+NODE_TYPES_DICT = dict((node_type, node_type) for node_type in GetNodeTypes())
 
 class NodeInfosDialog(wx.Dialog):
     def _init_coll_flexGridSizer1_Items(self, parent):
@@ -688,6 +705,7 @@ class NodeInfosDialog(wx.Dialog):
               name='NodeInfosDialog', parent=prnt, pos=wx.Point(376, 223),
               size=wx.Size(300, 280), style=wx.DEFAULT_DIALOG_STYLE,
               title=('Node infos'))
+        self.SetFont(GetUIFont())
         self.SetClientSize(wx.Size(300, 280))
 
         self.staticText1 = wx.StaticText(id=ID_NODEINFOSDIALOGSTATICTEXT1,
@@ -890,6 +908,7 @@ class CreateNodeDialog(wx.Dialog):
               name='CreateNodeDialog', parent=prnt, pos=wx.Point(376, 223),
               size=wx.Size(450, 350), style=wx.DEFAULT_DIALOG_STYLE,
               title=('Create a new Node'))
+        self.SetFont(GetUIFont())
         self.SetClientSize(wx.Size(450, 350))
 
         self.staticText1 = wx.StaticText(id=ID_CREATENODEDIALOGSTATICTEXT1,
@@ -1147,6 +1166,7 @@ class AddSlaveDialog(wx.Dialog):
               name='AddSlaveDialog', parent=prnt, pos=wx.Point(376, 223),
               size=wx.Size(300, 250), style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER,
               title='Add a slave to nodelist')
+        self.SetFont(GetUIFont())
         self.SetClientSize(wx.Size(300, 250))
 
         self.staticText1 = wx.StaticText(id=ID_ADDSLAVEDIALOGSTATICTEXT1,
@@ -1286,7 +1306,6 @@ class AddSlaveDialog(wx.Dialog):
 #-------------------------------------------------------------------------------
 
 def DCFEntryTableColnames():
-    _ = lambda x : x
     return ["Index", "Subindex", "Size", "Value"]
 
 class DCFEntryValuesTable(wx.grid.PyGridTableBase):
@@ -1314,8 +1333,6 @@ class DCFEntryValuesTable(wx.grid.PyGridTableBase):
 
     def GetColLabelValue(self, col, translate=True):
         if col < len(self.colnames):
-            if translate:
-                return _(self.colnames[col])
             return self.colnames[col]
 
     def GetRowLabelValues(self, row, translate=True):
@@ -1446,6 +1463,7 @@ class DCFEntryValuesDialog(wx.Dialog):
               name='DCFEntryValuesDialog', parent=prnt, pos=wx.Point(376, 223),
               size=wx.Size(400, 300), style=wx.DEFAULT_DIALOG_STYLE|wx.RESIZE_BORDER,
               title='Edit DCF Entry Values')
+        self.SetFont(GetUIFont())
         self.SetClientSize(wx.Size(400, 300))
 
         self.staticText1 = wx.StaticText(id=ID_VARIABLEEDITORPANELSTATICTEXT1,
@@ -1455,10 +1473,8 @@ class DCFEntryValuesDialog(wx.Dialog):
         self.ValuesGrid = wx.grid.Grid(id=ID_DCFENTRYVALUESDIALOGVALUESGRID,
               name='ValuesGrid', parent=self, pos=wx.Point(0, 0), 
               size=wx.Size(0, 150), style=wx.VSCROLL)
-        self.ValuesGrid.SetFont(wx.Font(12, 77, wx.NORMAL, wx.NORMAL, False,
-              'Sans'))
-        self.ValuesGrid.SetLabelFont(wx.Font(10, 77, wx.NORMAL, wx.NORMAL,
-              False, 'Sans'))
+        self.ValuesGrid.SetFont(GetUIFont())
+        self.ValuesGrid.SetLabelFont(GetUILabelFont())
         self.ValuesGrid.SetRowLabelSize(0)
         self.ValuesGrid.SetSelectionBackground(wx.WHITE)
         self.ValuesGrid.SetSelectionForeground(wx.BLACK)
