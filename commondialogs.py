@@ -32,18 +32,79 @@ _ = wx.GetTranslation
 
 ScriptDirectory = os.path.split(__file__)[0]
 
-def MakeMonospaceFont(point_size):
-    font = wx.Font(point_size, wx.FONTFAMILY_TELETYPE, wx.FONTSTYLE_NORMAL, wx.FONTWEIGHT_NORMAL)
-    for face_name in ("Consolas", "Cascadia Mono", "Lucida Console", "Courier New"):
+UI_BACKGROUND = wx.Colour(246, 248, 251)
+UI_SURFACE = wx.Colour(255, 255, 255)
+UI_HEADER = wx.Colour(237, 242, 248)
+UI_BORDER = wx.Colour(214, 222, 231)
+UI_TEXT = wx.Colour(28, 36, 48)
+UI_MUTED_TEXT = wx.Colour(89, 101, 117)
+UI_ACCENT = wx.Colour(37, 99, 235)
+UI_SELECTION = wx.Colour(219, 234, 254)
+
+def MakeMonospaceFont(point_size=10):
+    font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
+    font.SetPointSize(point_size)
+    for face_name in ("Cascadia Mono", "Consolas", "Lucida Console", "Courier New"):
         if font.SetFaceName(face_name):
             break
     return font
 
-def GetUIFont(point_size=11):
+def MakeUIFont(point_size=10, bold=False):
+    font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
+    if not font.IsOk():
+        font = wx.Font(point_size, wx.FONTFAMILY_DEFAULT, wx.FONTSTYLE_NORMAL,
+                       wx.FONTWEIGHT_NORMAL)
+    font.SetPointSize(point_size)
+    font.SetWeight(wx.FONTWEIGHT_BOLD if bold else wx.FONTWEIGHT_NORMAL)
+    return font
+
+def GetUIFont(point_size=10):
+    return MakeUIFont(point_size)
+
+def GetUILabelFont(point_size=10):
+    return MakeUIFont(point_size, bold=True)
+
+def GetMonoFont(point_size=10):
     return MakeMonospaceFont(point_size)
 
-def GetUILabelFont(point_size=11):
-    return MakeMonospaceFont(point_size)
+def ApplyTopLevelTheme(window):
+    window.SetBackgroundColour(UI_BACKGROUND)
+    window.SetForegroundColour(UI_TEXT)
+    window.SetFont(GetUIFont())
+    if hasattr(window, "GetStatusBar"):
+        statusbar = window.GetStatusBar()
+        if statusbar:
+            statusbar.SetBackgroundColour(UI_SURFACE)
+            statusbar.SetForegroundColour(UI_MUTED_TEXT)
+            statusbar.SetFont(GetUIFont(9))
+
+def StylePanel(panel):
+    panel.SetBackgroundColour(UI_SURFACE)
+    panel.SetForegroundColour(UI_TEXT)
+    panel.SetFont(GetUIFont())
+
+def StyleNotebook(notebook):
+    notebook.SetBackgroundColour(UI_SURFACE)
+    notebook.SetForegroundColour(UI_TEXT)
+    notebook.SetFont(GetUIFont())
+
+def StyleListBox(listbox, monospace=False):
+    listbox.SetFont(GetMonoFont() if monospace else GetUIFont())
+    listbox.SetBackgroundColour(UI_SURFACE)
+    listbox.SetForegroundColour(UI_TEXT)
+
+def StyleGrid(grid):
+    grid.SetFont(GetMonoFont())
+    grid.SetLabelFont(GetUILabelFont(9))
+    grid.EnableGridLines(True)
+    grid.SetGridLineColour(UI_BORDER)
+    grid.SetDefaultCellBackgroundColour(UI_SURFACE)
+    grid.SetDefaultCellTextColour(UI_TEXT)
+    grid.SetSelectionBackground(UI_SELECTION)
+    grid.SetSelectionForeground(UI_TEXT)
+    grid.SetLabelBackgroundColour(UI_HEADER)
+    grid.SetLabelTextColour(UI_MUTED_TEXT)
+    grid.SetColLabelSize(30)
 
 #-------------------------------------------------------------------------------
 #                          Editing Communication Dialog
@@ -1466,11 +1527,8 @@ class DCFEntryValuesDialog(wx.Dialog):
         self.ValuesGrid = wx.grid.Grid(id=ID_DCFENTRYVALUESDIALOGVALUESGRID,
               name='ValuesGrid', parent=self, pos=wx.Point(0, 0), 
               size=wx.Size(0, 150), style=wx.VSCROLL)
-        self.ValuesGrid.SetFont(GetUIFont())
-        self.ValuesGrid.SetLabelFont(GetUILabelFont())
+        StyleGrid(self.ValuesGrid)
         self.ValuesGrid.SetRowLabelSize(0)
-        self.ValuesGrid.SetSelectionBackground(wx.WHITE)
-        self.ValuesGrid.SetSelectionForeground(wx.BLACK)
         self.ValuesGrid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self.OnValuesGridCellChange)
         self.ValuesGrid.Bind(wx.grid.EVT_GRID_SELECT_CELL, self.OnValuesGridSelectCell)
         

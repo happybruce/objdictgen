@@ -242,10 +242,7 @@ class SubindexTable(wx.grid.GridTableBase):
         maplist = None
         for row in range(self.GetNumberRows()):
             editors = self.editors[row]
-            if wx.Platform == '__WXMSW__':
-                grid.SetRowMinimalHeight(row, 20)
-            else:
-                grid.SetRowMinimalHeight(row, 28)
+            grid.SetRowMinimalHeight(row, 28)
             grid.AutoSizeRow(row, False)
             for col in range(self.GetNumberCols()):
                 editor = None
@@ -346,12 +343,12 @@ class EditingPanel(wx.SplitterWindow):
         parent.Add(self.IndexChoice, 0, border=0, flag=wx.GROW)
 
     def _init_coll_SubindexGridSizer_Items(self, parent):
-        parent.Add(self.CallbackCheck, 0, border=0, flag=0)
-        parent.Add(self.SubindexGrid, 0, border=0, flag=wx.GROW)
+        parent.Add(self.CallbackCheck, 0, border=8, flag=wx.LEFT|wx.TOP|wx.BOTTOM)
+        parent.Add(self.SubindexGrid, 0, border=8, flag=wx.GROW|wx.LEFT|wx.RIGHT|wx.BOTTOM)
 
     def _init_coll_IndexListSizer_Items(self, parent):
-        parent.Add(self.IndexList, 0, border=0, flag=wx.GROW)
-        parent.Add(self.AddToListSizer, 0, border=0, flag=wx.GROW)
+        parent.Add(self.IndexList, 0, border=8, flag=wx.GROW|wx.LEFT|wx.TOP|wx.RIGHT)
+        parent.Add(self.AddToListSizer, 0, border=8, flag=wx.GROW|wx.LEFT|wx.RIGHT|wx.BOTTOM)
 
     def _init_coll_AddToListSizer_Growables(self, parent):
         parent.AddGrowableCol(1)
@@ -409,7 +406,7 @@ class EditingPanel(wx.SplitterWindow):
     def _init_sizers(self):
         self.IndexListSizer = wx.FlexGridSizer(cols=1, hgap=0, rows=2, vgap=0)
         self.SubindexGridSizer = wx.FlexGridSizer(cols=1, hgap=0, rows=2, vgap=0)
-        self.AddToListSizer = wx.FlexGridSizer(cols=2, hgap=0, rows=1, vgap=0)
+        self.AddToListSizer = wx.FlexGridSizer(cols=2, hgap=8, rows=1, vgap=0)
 
         self._init_coll_IndexListSizer_Growables(self.IndexListSizer)
         self._init_coll_IndexListSizer_Items(self.IndexListSizer)
@@ -426,40 +423,39 @@ class EditingPanel(wx.SplitterWindow):
               name='MainSplitter', parent=prnt, pos=wx.Point(0, 0),
               size=wx.Size(-1, -1), style=wx.SP_LIVE_UPDATE|wx.SP_3D|wx.CLIP_CHILDREN)
         self.SetFont(GetUIFont())
+        self.SetBackgroundColour(UI_BACKGROUND)
         self._init_utils()
-        
+
         self.PartList = wx.ListBox(choices=[], id=ID_EDITINGPANELPARTLIST,
               name='PartList', parent=self, pos=wx.Point(0, 0),
               size=wx.Size(-1, -1), style=0)
+        StyleListBox(self.PartList)
+        self.PartList.SetFont(GetUILabelFont(9))
         self.PartList.Bind(wx.EVT_LISTBOX, self.OnPartListBoxClick,
               id=ID_EDITINGPANELPARTLIST)
 
         self.SecondSplitter = wx.SplitterWindow(id=ID_EDITINGPANELSECONDSPLITTER,
               name='SecondSplitter', parent=self, pos=wx.Point(0, 0), 
               size=wx.Size(-1, -1), style=wx.SP_LIVE_UPDATE|wx.SP_3D|wx.CLIP_CHILDREN)
-        self.SplitHorizontally(self.PartList, self.SecondSplitter, 110)
+        self.SplitHorizontally(self.PartList, self.SecondSplitter, 150)
         self.SetMinimumPaneSize(1)
-        
+
         self.SubindexGridPanel = wx.Panel(id=ID_EDITINGPANELSUBINDEXGRIDPANEL,
-              name='SubindexGridPanel', parent=self.SecondSplitter, 
+              name='SubindexGridPanel', parent=self.SecondSplitter,
               pos=wx.Point(0, 0), size=wx.Size(-1, -1), style=wx.TAB_TRAVERSAL|wx.CLIP_CHILDREN)
+        StylePanel(self.SubindexGridPanel)
 
         self.IndexListPanel = wx.Panel(id=ID_EDITINGPANELINDEXLISTPANEL,
-              name='IndexListPanel', parent=self.SecondSplitter, 
+              name='IndexListPanel', parent=self.SecondSplitter,
               pos=wx.Point(0, 0), size=wx.Size(-1, -1), style=wx.TAB_TRAVERSAL|wx.CLIP_CHILDREN)
-        self.SecondSplitter.SplitVertically(self.IndexListPanel, self.SubindexGridPanel, 280)
+        StylePanel(self.IndexListPanel)
+        self.SecondSplitter.SplitVertically(self.IndexListPanel, self.SubindexGridPanel, 320)
         self.SecondSplitter.SetMinimumPaneSize(1)
         
         self.SubindexGrid = wx.grid.Grid(id=ID_EDITINGPANELSUBINDEXGRID,
               name='SubindexGrid', parent=self.SubindexGridPanel, pos=wx.Point(0,
               0), size=wx.Size(-1, -1), style=0)
-        # self.SubindexGrid.SetFont(wx.Font(12, 77, wx.NORMAL, wx.NORMAL, False,
-        #       'Sans'))
-        # self.SubindexGrid.SetLabelFont(wx.Font(10, 77, wx.NORMAL, wx.NORMAL,
-        #       False, 'Sans'))
-        # TODO: check detail of wx.Font
-        self.SubindexGrid.SetFont(GetUIFont())
-        self.SubindexGrid.SetLabelFont(GetUILabelFont())
+        StyleGrid(self.SubindexGrid)
         self.SubindexGrid.Bind(wx.grid.EVT_GRID_CELL_CHANGED,
               self.OnSubindexGridCellChange)
         self.SubindexGrid.Bind(wx.grid.EVT_GRID_CELL_RIGHT_CLICK,
@@ -482,12 +478,14 @@ class EditingPanel(wx.SplitterWindow):
               label='Have Callbacks', name='CallbackCheck',
               parent=self.SubindexGridPanel, pos=wx.Point(0, 0), size=wx.Size(152,
               24), style=0)
+        self.CallbackCheck.SetForegroundColour(UI_TEXT)
         self.CallbackCheck.Bind(wx.EVT_CHECKBOX, self.OnCallbackCheck,
               id=ID_EDITINGPANELCALLBACKCHECK)
 
         self.IndexList = wx.ListBox(choices=[], id=ID_EDITINGPANELINDEXLIST,
               name='IndexList', parent=self.IndexListPanel, pos=wx.Point(0, 0),
               size=wx.Size(-1, -1), style=0)
+        StyleListBox(self.IndexList, monospace=True)
         self.IndexList.Bind(wx.EVT_LISTBOX, self.OnIndexListClick,
               id=ID_EDITINGPANELINDEXLIST)
         self.IndexList.Bind(wx.EVT_RIGHT_UP, self.OnIndexListRightUp)
@@ -495,12 +493,14 @@ class EditingPanel(wx.SplitterWindow):
         self.AddButton = wx.Button(id=ID_EDITINGPANELADDBUTTON, label='Add',
               name='AddButton', parent=self.IndexListPanel, pos=wx.Point(0, 0),
               size=wx.DefaultSize, style=0)
+        self.AddButton.SetFont(GetUIFont())
         self.AddButton.Bind(wx.EVT_BUTTON, self.OnAddButtonClick,
               id=ID_EDITINGPANELADDBUTTON)
 
         self.IndexChoice = wx.ComboBox(choices=[], id=ID_EDITINGPANELINDEXCHOICE,
               name='IndexChoice', parent=self.IndexListPanel, pos=wx.Point(50,
               0), size=wx.Size(-1, 30), style=wx.CB_READONLY)
+        self.IndexChoice.SetFont(GetUIFont())
 
         self._init_sizers()
 
@@ -515,7 +515,7 @@ class EditingPanel(wx.SplitterWindow):
         self.Index = None
         
         for values in DictionaryOrganisation:
-            text = f"   0x{values['minIndex']:04X}-0x{values['maxIndex']:04X}      {values['name']}"
+            text = f"0x{values['minIndex']:04X}-0x{values['maxIndex']:04X}    {values['name']}"
             self.PartList.Append(text)
         self.Table = SubindexTable(self, [], [], GetSubindexTableColnames())
         self.SubindexGrid.SetTable(self.Table)

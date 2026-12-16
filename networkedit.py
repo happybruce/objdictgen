@@ -86,6 +86,7 @@ if __name__ == '__main__':
 from nodelist import *
 from nodemanager import *
 from networkeditortemplate import NetworkEditorTemplate
+from commondialogs import ApplyTopLevelTheme
 from doc_index.DS301_index import *
 
 try:
@@ -309,10 +310,10 @@ class networkedit(wx.Frame, NetworkEditorTemplate):
 
     def _init_ctrls(self, prnt):
         wx.Frame.__init__(self, id=ID_NETWORKEDIT, name='networkedit',
-              parent=prnt, pos=wx.Point(149, 178), size=wx.Size(1000, 700),
+              parent=prnt, pos=wx.Point(149, 120), size=wx.Size(1120, 760),
               style=wx.DEFAULT_FRAME_STYLE, title=('Networkedit'))
         self._init_utils()
-        self.SetClientSize(wx.Size(1000, 700))
+        self.SetClientSize(wx.Size(1120, 760))
         self.SetMenuBar(self.MenuBar)
         self.Bind(wx.EVT_CLOSE, self.OnCloseFrame)
         if not self.ModeSolo:
@@ -326,6 +327,7 @@ class networkedit(wx.Frame, NetworkEditorTemplate):
               parent=self, style=wx.STB_SIZEGRIP)
         self._init_coll_HelpBar_Fields(self.HelpBar)
         self.SetStatusBar(self.HelpBar)
+        ApplyTopLevelTheme(self)
 
     def __init__(self, parent, nodelist = None, projectOpen = None):
         if nodelist is None:

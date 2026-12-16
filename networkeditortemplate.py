@@ -13,6 +13,7 @@ class NetworkEditorTemplate(NodeEditorTemplate):
         self.NetworkNodes = wx.Notebook(id=ID_NETWORKEDITNETWORKNODES,
               name='NetworkNodes', parent=prnt, pos=wx.Point(0, 0),
               size=wx.Size(0, 0), style=wx.NB_LEFT)
+        StyleNotebook(self.NetworkNodes)
         self.NetworkNodes.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED,
               self.OnNodeSelectedChanged, id=ID_NETWORKEDITNETWORKNODES)
     

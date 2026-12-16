@@ -309,10 +309,10 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
 
     def _init_ctrls(self, prnt):
         wx.Frame.__init__(self, id=ID_OBJDICTEDIT, name='objdictedit',
-              parent=prnt, pos=wx.Point(149, 178), size=wx.Size(1000, 700),
+              parent=prnt, pos=wx.Point(149, 120), size=wx.Size(1120, 760),
               style=wx.DEFAULT_FRAME_STYLE, title='Objdictedit')
         self._init_utils()
-        self.SetClientSize(wx.Size(1000, 700))
+        self.SetClientSize(wx.Size(1120, 760))
         self.SetMenuBar(self.MenuBar)
         self.Bind(wx.EVT_CLOSE, self.OnCloseFrame)
         if not self.ModeSolo:
@@ -330,6 +330,8 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
               parent=self, style=wx.STB_SIZEGRIP)
         self._init_coll_HelpBar_Fields(self.HelpBar)
         self.SetStatusBar(self.HelpBar)
+        StyleNotebook(self.FileOpened)
+        ApplyTopLevelTheme(self)
 
     def __init__(self, parent, manager = None, filesOpen = []):
         if manager is None:
