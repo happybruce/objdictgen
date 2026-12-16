@@ -82,14 +82,13 @@ from doc_index.DS301_index import *
 try:
     import wx.html
 
-    EVT_HTML_URL_CLICK = wx.NewIdRef()
+    EVT_HTML_URL_CLICK = wx.PyEventBinder(wx.NewIdRef(), 1)
 
-    class HtmlWindowUrlClick(wx.PyEvent):
+    class HtmlWindowUrlClick(wx.PyCommandEvent):
         def __init__(self, linkinfo):
-            wx.PyEvent.__init__(self)
-            self.SetEventType(EVT_HTML_URL_CLICK)
+            super().__init__(EVT_HTML_URL_CLICK.typeId)
             self.linkinfo = (linkinfo.GetHref(), linkinfo.GetTarget())
-            
+
     class UrlClickHtmlWindow(wx.html.HtmlWindow):
         """ HTML window that generates and OnLinkClicked event.
 
@@ -97,12 +96,6 @@ try:
         """
         def OnLinkClicked(self, linkinfo):
             wx.PostEvent(self, HtmlWindowUrlClick(linkinfo))
-        
-        def Bind(self, event, handler, source=None, id=wx.ID_ANY, id2=wx.ID_ANY):
-            if event == HtmlWindowUrlClick:
-                self.Connect(-1, -1, EVT_HTML_URL_CLICK, handler)
-            else:
-                wx.html.HtmlWindow.Bind(event, handler, source=source, id=id, id2=id2)
     
 #-------------------------------------------------------------------------------
 #                                Html Frame
@@ -120,7 +113,7 @@ try:
             self.HtmlContent = UrlClickHtmlWindow(id=ID_HTMLFRAMEHTMLCONTENT,
                   name='HtmlContent', parent=self, pos=wx.Point(0, 0),
                   size=wx.Size(-1, -1), style=wx.html.HW_SCROLLBAR_AUTO|wx.html.HW_NO_SELECTION)
-            self.HtmlContent.Bind(HtmlWindowUrlClick, self.OnLinkClick)
+            self.HtmlContent.Bind(EVT_HTML_URL_CLICK, self.OnLinkClick)
 
         def __init__(self, parent, opened):
             self._init_ctrls(parent)
@@ -149,26 +142,27 @@ try:
 except:
     Html_Window = False
 
-[ID_OBJDICTEDIT, ID_OBJDICTEDITFILEOPENED, 
- ID_OBJDICTEDITHELPBAR,
+[ID_OBJDICTEDIT, ID_OBJDICTEDIT_FILE_OPENED, 
+ ID_OBJDICTEDIT_HELP_BAR,
 ] = [wx.NewIdRef() for _init_ctrls in range(3)]
 
-[ID_OBJDICTEDITFILEMENUIMPORTEDS, ID_OBJDICTEDITFILEMENUEXPORTEDS, 
- ID_OBJDICTEDITFILEMENUEXPORTC,
-] = [wx.NewIdRef() for _init_coll_FileMenu_Items in range(3)]
+[ID_OBJDICTEDIT_FILE_MENU_IMPORT_EDS, ID_OBJDICTEDIT_FILE_MENU_EXPORT_EDS, 
+ ID_OBJDICTEDIT_FILE_MENU_IMPORT_DCF, ID_OBJDICTEDIT_FILE_MENU_EXPORT_DCF, 
+ ID_OBJDICTEDIT_FILE_MENU_EXPORT_C,
+] = [wx.NewIdRef() for _init_coll_FileMenu_Items in range(5)]
 
-[ID_OBJDICTEDITEDITMENUNODEINFOS, ID_OBJDICTEDITEDITMENUDS301PROFILE, 
- ID_OBJDICTEDITEDITMENUDS302PROFILE, ID_OBJDICTEDITEDITMENUOTHERPROFILE, 
+[ID_OBJDICTEDIT_EDIT_MENU_NODE_INFOS, ID_OBJDICTEDIT_EDIT_MENU_DS301_PROFILE, 
+ ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE, ID_OBJDICTEDIT_EDIT_MENU_OTHER_PROFILE, 
 ] = [wx.NewIdRef() for _init_coll_EditMenu_Items in range(4)]
 
-[ID_OBJDICTEDITADDMENUSDOSERVER, ID_OBJDICTEDITADDMENUSDOCLIENT, 
- ID_OBJDICTEDITADDMENUPDOTRANSMIT, ID_OBJDICTEDITADDMENUPDORECEIVE, 
- ID_OBJDICTEDITADDMENUMAPVARIABLE, ID_OBJDICTEDITADDMENUUSERTYPE, 
+[ID_OBJDICTEDIT_ADD_MENU_SDO_SERVER, ID_OBJDICTEDIT_ADD_MENU_SDO_CLIENT, 
+ ID_OBJDICTEDIT_ADD_MENU_PDO_TRANSMIT, ID_OBJDICTEDIT_ADD_MENU_PDO_RECEIVE, 
+ ID_OBJDICTEDIT_ADD_MENU_MAP_VARIABLE, ID_OBJDICTEDIT_ADD_MENU_USER_TYPE, 
 ] = [wx.NewIdRef() for _init_coll_AddMenu_Items in range(6)]
 
 class objdictedit(wx.Frame, NodeEditorTemplate):
     
-    EDITMENU_ID = ID_OBJDICTEDITEDITMENUOTHERPROFILE
+    EDITMENU_ID = ID_OBJDICTEDIT_EDIT_MENU_OTHER_PROFILE
     
     def _init_coll_MenuBar_Menus(self, parent):
         if self.ModeSolo:
@@ -190,11 +184,15 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
         parent.Append(helpString ='', id=wx.ID_SAVEAS,
               kind=wx.ITEM_NORMAL, item='Save As...\tALT+S')
         parent.AppendSeparator()
-        parent.Append(helpString ='', id=ID_OBJDICTEDITFILEMENUIMPORTEDS,
+        parent.Append(helpString ='', id=ID_OBJDICTEDIT_FILE_MENU_IMPORT_EDS,
               kind=wx.ITEM_NORMAL, item='Import EDS file')
-        parent.Append(helpString ='', id=ID_OBJDICTEDITFILEMENUEXPORTEDS,
+        parent.Append(helpString ='', id=ID_OBJDICTEDIT_FILE_MENU_EXPORT_EDS,
               kind=wx.ITEM_NORMAL, item='Export to EDS file')
-        parent.Append(helpString ='', id=ID_OBJDICTEDITFILEMENUEXPORTC,
+        parent.Append(helpString ='', id=ID_OBJDICTEDIT_FILE_MENU_IMPORT_DCF,
+              kind=wx.ITEM_NORMAL, item='Import DCF file')
+        parent.Append(helpString ='', id=ID_OBJDICTEDIT_FILE_MENU_EXPORT_DCF,
+              kind=wx.ITEM_NORMAL, item='Export to DCF file')
+        parent.Append(helpString ='', id=ID_OBJDICTEDIT_FILE_MENU_EXPORT_C,
               kind=wx.ITEM_NORMAL, item='Build Dictionary\tCTRL+B')
         parent.AppendSeparator()
         parent.Append(helpString ='', id=wx.ID_EXIT,
@@ -205,11 +203,15 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
         self.Bind(wx.EVT_MENU, self.OnSaveMenu, id=wx.ID_SAVE)
         self.Bind(wx.EVT_MENU, self.OnSaveAsMenu, id=wx.ID_SAVEAS)
         self.Bind(wx.EVT_MENU, self.OnImportEDSMenu,
-              id=ID_OBJDICTEDITFILEMENUIMPORTEDS)
+              id=ID_OBJDICTEDIT_FILE_MENU_IMPORT_EDS)
         self.Bind(wx.EVT_MENU, self.OnExportEDSMenu,
-              id=ID_OBJDICTEDITFILEMENUEXPORTEDS)
+              id=ID_OBJDICTEDIT_FILE_MENU_EXPORT_EDS)
+        self.Bind(wx.EVT_MENU, self.OnImportDCFMenu,
+              id=ID_OBJDICTEDIT_FILE_MENU_IMPORT_DCF)
+        self.Bind(wx.EVT_MENU, self.OnExportDCFMenu,
+              id=ID_OBJDICTEDIT_FILE_MENU_EXPORT_DCF)
         self.Bind(wx.EVT_MENU, self.OnExportCMenu,
-              id=ID_OBJDICTEDITFILEMENUEXPORTC)
+              id=ID_OBJDICTEDIT_FILE_MENU_EXPORT_C)
         self.Bind(wx.EVT_MENU, self.OnQuitMenu, id=wx.ID_EXIT)
 
     def _init_coll_EditMenu_Items(self, parent):
@@ -221,51 +223,51 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
         parent.Append(helpString='', id=wx.ID_REDO,
               kind=wx.ITEM_NORMAL, item=('Redo\tCTRL+Y'))
         parent.AppendSeparator()
-        parent.Append(helpString='', id=ID_OBJDICTEDITEDITMENUNODEINFOS,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_EDIT_MENU_NODE_INFOS,
               kind=wx.ITEM_NORMAL, item=('Node infos'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITEDITMENUDS301PROFILE,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_EDIT_MENU_DS301_PROFILE,
               kind=wx.ITEM_NORMAL, item=('DS-301 Profile'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITEDITMENUDS302PROFILE,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE,
               kind=wx.ITEM_NORMAL, item=('DS-302 Profile'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITEDITMENUOTHERPROFILE,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_EDIT_MENU_OTHER_PROFILE,
               kind=wx.ITEM_NORMAL, item=('Other Profile'))
         self.Bind(wx.EVT_MENU, self.OnRefreshMenu, id=wx.ID_REFRESH)
         self.Bind(wx.EVT_MENU, self.OnUndoMenu, id=wx.ID_UNDO)
         self.Bind(wx.EVT_MENU, self.OnRedoMenu, id=wx.ID_REDO)
         self.Bind(wx.EVT_MENU, self.OnNodeInfosMenu,
-              id=ID_OBJDICTEDITEDITMENUNODEINFOS)
+              id=ID_OBJDICTEDIT_EDIT_MENU_NODE_INFOS)
         self.Bind(wx.EVT_MENU, self.OnCommunicationMenu,
-              id=ID_OBJDICTEDITEDITMENUDS301PROFILE)
+              id=ID_OBJDICTEDIT_EDIT_MENU_DS301_PROFILE)
         self.Bind(wx.EVT_MENU, self.OnOtherCommunicationMenu,
-              id=ID_OBJDICTEDITEDITMENUDS302PROFILE)
+              id=ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE)
         self.Bind(wx.EVT_MENU, self.OnEditProfileMenu,
-              id=ID_OBJDICTEDITEDITMENUOTHERPROFILE)
+              id=ID_OBJDICTEDIT_EDIT_MENU_OTHER_PROFILE)
 
     def _init_coll_AddMenu_Items(self, parent):
-        parent.Append(helpString='', id=ID_OBJDICTEDITADDMENUSDOSERVER,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_ADD_MENU_SDO_SERVER,
               kind=wx.ITEM_NORMAL, item=('SDO Server'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITADDMENUSDOCLIENT,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_ADD_MENU_SDO_CLIENT,
               kind=wx.ITEM_NORMAL, item=('SDO Client'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITADDMENUPDOTRANSMIT,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_ADD_MENU_PDO_TRANSMIT,
               kind=wx.ITEM_NORMAL, item=('PDO Transmit'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITADDMENUPDORECEIVE,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_ADD_MENU_PDO_RECEIVE,
               kind=wx.ITEM_NORMAL, item=('PDO Receive'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITADDMENUMAPVARIABLE,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_ADD_MENU_MAP_VARIABLE,
               kind=wx.ITEM_NORMAL, item=('Map Variable'))
-        parent.Append(helpString='', id=ID_OBJDICTEDITADDMENUUSERTYPE,
+        parent.Append(helpString='', id=ID_OBJDICTEDIT_ADD_MENU_USER_TYPE,
               kind=wx.ITEM_NORMAL, item=('User Type'))
         self.Bind(wx.EVT_MENU, self.OnAddSDOServerMenu,
-              id=ID_OBJDICTEDITADDMENUSDOSERVER)
+              id=ID_OBJDICTEDIT_ADD_MENU_SDO_SERVER)
         self.Bind(wx.EVT_MENU, self.OnAddSDOClientMenu,
-              id=ID_OBJDICTEDITADDMENUSDOCLIENT)
+              id=ID_OBJDICTEDIT_ADD_MENU_SDO_CLIENT)
         self.Bind(wx.EVT_MENU, self.OnAddPDOTransmitMenu,
-              id=ID_OBJDICTEDITADDMENUPDOTRANSMIT)
+              id=ID_OBJDICTEDIT_ADD_MENU_PDO_TRANSMIT)
         self.Bind(wx.EVT_MENU, self.OnAddPDOReceiveMenu,
-              id=ID_OBJDICTEDITADDMENUPDORECEIVE)
+              id=ID_OBJDICTEDIT_ADD_MENU_PDO_RECEIVE)
         self.Bind(wx.EVT_MENU, self.OnAddMapVariableMenu,
-              id=ID_OBJDICTEDITADDMENUMAPVARIABLE)
+              id=ID_OBJDICTEDIT_ADD_MENU_MAP_VARIABLE)
         self.Bind(wx.EVT_MENU, self.OnAddUserTypeMenu,
-              id=ID_OBJDICTEDITADDMENUUSERTYPE)
+              id=ID_OBJDICTEDIT_ADD_MENU_USER_TYPE)
 
     def _init_coll_HelpMenu_Items(self, parent):
         parent.Append(helpString='', id=wx.ID_HELP,
@@ -318,13 +320,13 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
             accel = wx.AcceleratorTable([wx.AcceleratorEntry(wx.ACCEL_CTRL, 83, wx.ID_SAVE)])
             self.SetAcceleratorTable(accel)
 
-        self.FileOpened = wx.Notebook(id=ID_OBJDICTEDITFILEOPENED,
+        self.FileOpened = wx.Notebook(id=ID_OBJDICTEDIT_FILE_OPENED,
               name='FileOpened', parent=self, pos=wx.Point(0, 0),
               size=wx.Size(0, 0), style=0)
         self.FileOpened.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED,
-              self.OnFileSelectedChanged, id=ID_OBJDICTEDITFILEOPENED)
+              self.OnFileSelectedChanged, id=ID_OBJDICTEDIT_FILE_OPENED)
 
-        self.HelpBar = wx.StatusBar(id=ID_OBJDICTEDITHELPBAR, name='HelpBar',
+        self.HelpBar = wx.StatusBar(id=ID_OBJDICTEDIT_HELP_BAR, name='HelpBar',
               parent=self, style=wx.STB_SIZEGRIP)
         self._init_coll_HelpBar_Fields(self.HelpBar)
         self.SetStatusBar(self.HelpBar)
@@ -360,9 +362,9 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
                 self.FileOpened.SetSelection(0)
         
         if self.Manager.CurrentDS302Defined():
-            self.EditMenu.Enable(ID_OBJDICTEDITEDITMENUDS302PROFILE, True)
+            self.EditMenu.Enable(ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE, True)
         else:
-            self.EditMenu.Enable(ID_OBJDICTEDITEDITMENUDS302PROFILE, False)
+            self.EditMenu.Enable(ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE, False)
         self.RefreshEditMenu()
         self.RefreshBufferState()
         self.RefreshProfileMenu()
@@ -491,8 +493,9 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
                 self.FileMenu.Enable(wx.ID_CLOSE, True)
                 self.FileMenu.Enable(wx.ID_SAVE, True)
                 self.FileMenu.Enable(wx.ID_SAVEAS, True)
-                self.FileMenu.Enable(ID_OBJDICTEDITFILEMENUEXPORTEDS, True)
-                self.FileMenu.Enable(ID_OBJDICTEDITFILEMENUEXPORTC, True)
+                self.FileMenu.Enable(ID_OBJDICTEDIT_FILE_MENU_EXPORT_EDS, True)
+                self.FileMenu.Enable(ID_OBJDICTEDIT_FILE_MENU_EXPORT_DCF, True)
+                self.FileMenu.Enable(ID_OBJDICTEDIT_FILE_MENU_EXPORT_C, True)
             else:
                 self.MenuBar.EnableTop(0, True)
                 self.MenuBar.EnableTop(1, True)
@@ -503,8 +506,9 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
                 self.FileMenu.Enable(wx.ID_CLOSE, False)
                 self.FileMenu.Enable(wx.ID_SAVE, False)
                 self.FileMenu.Enable(wx.ID_SAVEAS, False)
-                self.FileMenu.Enable(ID_OBJDICTEDITFILEMENUEXPORTEDS, False)
-                self.FileMenu.Enable(ID_OBJDICTEDITFILEMENUEXPORTC, False)
+                self.FileMenu.Enable(ID_OBJDICTEDIT_FILE_MENU_EXPORT_EDS, False)
+                self.FileMenu.Enable(ID_OBJDICTEDIT_FILE_MENU_EXPORT_DCF, False)
+                self.FileMenu.Enable(ID_OBJDICTEDIT_FILE_MENU_EXPORT_C, False)
             else:
                 self.MenuBar.EnableTop(0, False)
                 self.MenuBar.EnableTop(1, False)
@@ -547,9 +551,9 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
                 new_editingpanel.SetIndex(result)
                 self.FileOpened.AddPage(new_editingpanel, "")
                 self.FileOpened.SetSelection(self.FileOpened.GetPageCount() - 1)
-                self.EditMenu.Enable(ID_OBJDICTEDITEDITMENUDS302PROFILE, False)
+                self.EditMenu.Enable(ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE, False)
                 if "DS302" in options:
-                    self.EditMenu.Enable(ID_OBJDICTEDITEDITMENUDS302PROFILE, True)
+                    self.EditMenu.Enable(ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE, True)
                 self.RefreshBufferState()
                 self.RefreshProfileMenu()
                 self.RefreshMainMenu()
@@ -576,9 +580,9 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
                     self.FileOpened.AddPage(new_editingpanel, "")
                     self.FileOpened.SetSelection(self.FileOpened.GetPageCount() - 1)
                     if self.Manager.CurrentDS302Defined(): 
-                        self.EditMenu.Enable(ID_OBJDICTEDITEDITMENUDS302PROFILE, True)
+                        self.EditMenu.Enable(ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE, True)
                     else:
-                        self.EditMenu.Enable(ID_OBJDICTEDITEDITMENUDS302PROFILE, False)
+                        self.EditMenu.Enable(ID_OBJDICTEDIT_EDIT_MENU_DS302_PROFILE, False)
                     self.RefreshEditMenu()
                     self.RefreshBufferState()
                     self.RefreshProfileMenu()
@@ -709,6 +713,58 @@ class objdictedit(wx.Frame, NodeEditorTemplate):
                 message.ShowModal()
                 message.Destroy()
         dialog.Destroy()
+
+    def OnImportDCFMenu(self, event):
+        dialog = wx.FileDialog(self, "Choose a file", os.getcwd(), "",  "DCF files (*.dcf)|*.dcf|All files|*.*", wx.FD_OPEN|wx.FD_CHANGE_DIR)
+        if dialog.ShowModal() == wx.ID_OK:
+            filepath = dialog.GetPath()
+            if os.path.isfile(filepath):
+                result = self.Manager.ImportCurrentFromDCFFile(filepath)
+                if isinstance(result, int):
+                    new_editingpanel = EditingPanel(self.FileOpened, self, self.Manager)
+                    new_editingpanel.SetIndex(result)
+                    self.FileOpened.AddPage(new_editingpanel, "")
+                    self.FileOpened.SetSelection(self.FileOpened.GetPageCount() - 1)
+                    self.RefreshBufferState()
+                    self.RefreshCurrentIndexList()
+                    self.RefreshProfileMenu()
+                    self.RefreshMainMenu()
+                    message = wx.MessageDialog(self, "Import successful", "Information", wx.OK|wx.ICON_INFORMATION)
+                    message.ShowModal()
+                    message.Destroy()
+                else:
+                    message = wx.MessageDialog(self, result, "Error", wx.OK|wx.ICON_ERROR)
+                    message.ShowModal()
+                    message.Destroy()
+            else:
+                message = wx.MessageDialog(self, f"\"{filepath}\" is not a valid file!", "Error", wx.OK|wx.ICON_ERROR)
+                message.ShowModal()
+                message.Destroy()
+        dialog.Destroy()
+
+    def OnExportDCFMenu(self, event):
+        dialog = wx.FileDialog(self, "Choose a file", os.getcwd(), self.Manager.GetCurrentNodeInfos()[0], "DCF files (*.dcf)|*.dcf|All files|*.*", wx.FD_SAVE|wx.FD_OVERWRITE_PROMPT|wx.FD_CHANGE_DIR)
+        if dialog.ShowModal() == wx.ID_OK:
+            filepath = dialog.GetPath()
+            if os.path.isdir(os.path.dirname(filepath)):
+                path, extend = os.path.splitext(filepath)
+                if extend in ("", "."):
+                    filepath = path + ".dcf"
+                result = self.Manager.ExportCurrentToDCFFile(filepath)
+                if not result:
+                    message = wx.MessageDialog(self, "Export successful", "Information", wx.OK|wx.ICON_INFORMATION)
+                    message.ShowModal()
+                    message.Destroy()
+                else:
+                    message = wx.MessageDialog(self, result, "Error", wx.OK|wx.ICON_ERROR)
+                    message.ShowModal()
+                    message.Destroy()
+            else:
+                message = wx.MessageDialog(self, f"\"{os.path.dirname(filepath)}\" is not a valid folder!", "Error", wx.OK|wx.ICON_ERROR)
+                message.ShowModal()
+                message.Destroy()
+        dialog.Destroy()
+
 
     def OnExportCMenu(self, event):
         dialog = wx.FileDialog(self, "Choose a file", os.getcwd(), self.Manager.GetCurrentNodeInfos()[0],  "CANFestival C files (*.c)|*.c|All files|*.*", wx.FD_SAVE|wx.FD_OVERWRITE_PROMPT|wx.FD_CHANGE_DIR)
@@ -841,8 +897,6 @@ def AddExceptHook(path, app_version='[No version]'):#, ignored_exceptions=[]):
     sys.excepthook = handle_exception
 
 if __name__ == '__main__':
-    wx.InitAllImageHandlers()
-    
     # Install a exception handle for bug reports
     AddExceptHook(os.getcwd(),__version__)
     

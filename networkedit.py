@@ -53,7 +53,7 @@ if __name__ == '__main__':
         usage()
         sys.exit(2)
     
-    app = wx.PySimpleApp()
+    app = wx.App(False)
 
 ScriptDirectory = os.path.split(os.path.realpath(__file__))[0]
 
@@ -68,15 +68,17 @@ langid = wx.LANGUAGE_DEFAULT
 # Define translation domain (name of translation files)
 domain = "objdictgen"
 
-# Define locale for wx
-loc = builtins.__dict__.get('loc', None)
-if loc is None:
-    loc = wx.Locale(langid)
-    builtins.__dict__['loc'] = loc
-# Define location for searching translation files
-loc.AddCatalogLookupPathPrefix(localedir)
-# Define locale domain
-loc.AddCatalog(domain)
+loc = None
+
+def init_locale():
+    """Initialize localization after wx.App has been created."""
+    global loc
+    loc = builtins.__dict__.get('loc', None)
+    if loc is None:
+        loc = wx.Locale(langid)
+        builtins.__dict__['loc'] = loc
+    loc.AddCatalogLookupPathPrefix(localedir)
+    loc.AddCatalog(domain)
 
 if __name__ == '__main__':
     builtins.__dict__['_'] = wx.GetTranslation
@@ -89,14 +91,13 @@ from doc_index.DS301_index import *
 try:
     import wx.html
 
-    EVT_HTML_URL_CLICK = wx.NewIdRef()
+    EVT_HTML_URL_CLICK = wx.PyEventBinder(wx.NewIdRef(), 1)
 
-    class HtmlWindowUrlClick(wx.PyEvent):
+    class HtmlWindowUrlClick(wx.PyCommandEvent):
         def __init__(self, linkinfo):
-            wx.PyEvent.__init__(self)
-            self.SetEventType(EVT_HTML_URL_CLICK)
+            super().__init__(EVT_HTML_URL_CLICK.typeId)
             self.linkinfo = (linkinfo.GetHref(), linkinfo.GetTarget())
-            
+
     class UrlClickHtmlWindow(wx.html.HtmlWindow):
         """ HTML window that generates and OnLinkClicked event.
 
@@ -104,12 +105,6 @@ try:
         """
         def OnLinkClicked(self, linkinfo):
             wx.PostEvent(self, HtmlWindowUrlClick(linkinfo))
-        
-        def Bind(self, event, handler, source=None, id=wx.ID_ANY, id2=wx.ID_ANY):
-            if event == HtmlWindowUrlClick:
-                self.Connect(-1, -1, EVT_HTML_URL_CLICK, handler)
-            else:
-                wx.html.HtmlWindow.Bind(event, handler, source=source, id=id, id2=id2)
     
 #-------------------------------------------------------------------------------
 #                                Html Frame
@@ -128,7 +123,7 @@ try:
             self.HtmlContent = UrlClickHtmlWindow(id=ID_HTMLFRAMEHTMLCONTENT,
                   name='HtmlContent', parent=self, pos=wx.Point(0, 0),
                   size=wx.Size(-1, -1), style=wx.html.HW_SCROLLBAR_AUTO|wx.html.HW_NO_SELECTION)
-            self.HtmlContent.Bind(HtmlWindowUrlClick, self.OnLinkClick)
+            self.HtmlContent.Bind(EVT_HTML_URL_CLICK, self.OnLinkClick)
 
         def __init__(self, parent, opened):
             self._init_ctrls(parent)
@@ -186,18 +181,18 @@ class networkedit(wx.Frame, NetworkEditorTemplate):
         parent.Append(menu=self.HelpMenu, title=('Help'))
 
     def _init_coll_FileMenu_Items(self, parent):
-        parent.Append(help='', id=wx.ID_NEW,
-              kind=wx.ITEM_NORMAL, text=('New\tCTRL+N'))
-        parent.Append(help='', id=wx.ID_OPEN,
-              kind=wx.ITEM_NORMAL, text=('Open\tCTRL+O'))
-        parent.Append(help='', id=wx.ID_CLOSE,
-              kind=wx.ITEM_NORMAL, text=('Close\tCTRL+W'))
+        parent.Append(helpString='', id=wx.ID_NEW,
+              kind=wx.ITEM_NORMAL, item=('New\tCTRL+N'))
+        parent.Append(helpString='', id=wx.ID_OPEN,
+              kind=wx.ITEM_NORMAL, item=('Open\tCTRL+O'))
+        parent.Append(helpString='', id=wx.ID_CLOSE,
+              kind=wx.ITEM_NORMAL, item=('Close\tCTRL+W'))
         parent.AppendSeparator()
-        parent.Append(help='', id=wx.ID_SAVE,
-              kind=wx.ITEM_NORMAL, text=('Save\tCTRL+S'))
+        parent.Append(helpString='', id=wx.ID_SAVE,
+              kind=wx.ITEM_NORMAL, item=('Save\tCTRL+S'))
         parent.AppendSeparator()
-        parent.Append(help='', id=wx.ID_EXIT,
-              kind=wx.ITEM_NORMAL, text=('Exit'))
+        parent.Append(helpString='', id=wx.ID_EXIT,
+              kind=wx.ITEM_NORMAL, item=('Exit'))
         self.Bind(wx.EVT_MENU, self.OnNewProjectMenu, id=wx.ID_NEW)
         self.Bind(wx.EVT_MENU, self.OnOpenProjectMenu, id=wx.ID_OPEN)
         self.Bind(wx.EVT_MENU, self.OnCloseProjectMenu, id=wx.ID_CLOSE)
@@ -205,35 +200,35 @@ class networkedit(wx.Frame, NetworkEditorTemplate):
         self.Bind(wx.EVT_MENU, self.OnQuitMenu, id=wx.ID_EXIT)
 
     def _init_coll_NetworkMenu_Items(self, parent):
-        parent.Append(help='', id=wx.ID_ADD,
-              kind=wx.ITEM_NORMAL, text=('Add Slave Node'))
-        parent.Append(help='', id=wx.ID_DELETE,
-              kind=wx.ITEM_NORMAL, text=('Remove Slave Node'))
+        parent.Append(helpString='', id=wx.ID_ADD,
+              kind=wx.ITEM_NORMAL, item=('Add Slave Node'))
+        parent.Append(helpString='', id=wx.ID_DELETE,
+              kind=wx.ITEM_NORMAL, item=('Remove Slave Node'))
         parent.AppendSeparator()
-        parent.Append(help='', id=ID_NETWORKEDITNETWORKMENUBUILDMASTER,
-              kind=wx.ITEM_NORMAL, text=('Build Master Dictionary'))
+        parent.Append(helpString='', id=ID_NETWORKEDITNETWORKMENUBUILDMASTER,
+              kind=wx.ITEM_NORMAL, item=('Build Master Dictionary'))
         self.Bind(wx.EVT_MENU, self.OnAddSlaveMenu, id=wx.ID_ADD)
         self.Bind(wx.EVT_MENU, self.OnRemoveSlaveMenu, id=wx.ID_DELETE)
 ##        self.Bind(wx.EVT_MENU, self.OnBuildMasterMenu,
 ##              id=ID_NETWORKEDITNETWORKMENUBUILDMASTER)
 
     def _init_coll_EditMenu_Items(self, parent):
-        parent.Append(help='', id=wx.ID_REFRESH,
-              kind=wx.ITEM_NORMAL, text=('Refresh\tCTRL+R'))
+        parent.Append(helpString='', id=wx.ID_REFRESH,
+              kind=wx.ITEM_NORMAL, item=('Refresh\tCTRL+R'))
         parent.AppendSeparator()
-        parent.Append(help='', id=wx.ID_UNDO,
-              kind=wx.ITEM_NORMAL, text=('Undo\tCTRL+Z'))
-        parent.Append(help='', id=wx.ID_REDO,
-              kind=wx.ITEM_NORMAL, text=('Redo\tCTRL+Y'))
+        parent.Append(helpString='', id=wx.ID_UNDO,
+              kind=wx.ITEM_NORMAL, item=('Undo\tCTRL+Z'))
+        parent.Append(helpString='', id=wx.ID_REDO,
+              kind=wx.ITEM_NORMAL, item=('Redo\tCTRL+Y'))
         parent.AppendSeparator()
-        parent.Append(help='', id=ID_NETWORKEDITEDITMENUNODEINFOS,
-              kind=wx.ITEM_NORMAL, text=('Node infos'))
-        parent.Append(help='', id=ID_NETWORKEDITEDITMENUDS301PROFILE,
-              kind=wx.ITEM_NORMAL, text=('DS-301 Profile'))
-        parent.Append(help='', id=ID_NETWORKEDITEDITMENUDS302PROFILE,
-              kind=wx.ITEM_NORMAL, text=('DS-302 Profile'))
-        parent.Append(help='', id=ID_NETWORKEDITEDITMENUOTHERPROFILE,
-              kind=wx.ITEM_NORMAL, text=('Other Profile'))
+        parent.Append(helpString='', id=ID_NETWORKEDITEDITMENUNODEINFOS,
+              kind=wx.ITEM_NORMAL, item=('Node infos'))
+        parent.Append(helpString='', id=ID_NETWORKEDITEDITMENUDS301PROFILE,
+              kind=wx.ITEM_NORMAL, item=('DS-301 Profile'))
+        parent.Append(helpString='', id=ID_NETWORKEDITEDITMENUDS302PROFILE,
+              kind=wx.ITEM_NORMAL, item=('DS-302 Profile'))
+        parent.Append(helpString='', id=ID_NETWORKEDITEDITMENUOTHERPROFILE,
+              kind=wx.ITEM_NORMAL, item=('Other Profile'))
         self.Bind(wx.EVT_MENU, self.OnRefreshMenu, id=wx.ID_REFRESH)
         self.Bind(wx.EVT_MENU, self.OnUndoMenu, id=wx.ID_UNDO)
         self.Bind(wx.EVT_MENU, self.OnRedoMenu, id=wx.ID_REDO)
@@ -247,18 +242,18 @@ class networkedit(wx.Frame, NetworkEditorTemplate):
               id=ID_NETWORKEDITEDITMENUOTHERPROFILE)
 
     def _init_coll_AddMenu_Items(self, parent):
-        parent.Append(help='', id=ID_NETWORKEDITADDMENUSDOSERVER,
-              kind=wx.ITEM_NORMAL, text=('SDO Server'))
-        parent.Append(help='', id=ID_NETWORKEDITADDMENUSDOCLIENT,
-              kind=wx.ITEM_NORMAL, text=('SDO Client'))
-        parent.Append(help='', id=ID_NETWORKEDITADDMENUPDOTRANSMIT,
-              kind=wx.ITEM_NORMAL, text=('PDO Transmit'))
-        parent.Append(help='', id=ID_NETWORKEDITADDMENUPDORECEIVE,
-              kind=wx.ITEM_NORMAL, text=('PDO Receive'))
-        parent.Append(help='', id=ID_NETWORKEDITADDMENUMAPVARIABLE,
-              kind=wx.ITEM_NORMAL, text=('Map Variable'))
-        parent.Append(help='', id=ID_NETWORKEDITADDMENUUSERTYPE,
-              kind=wx.ITEM_NORMAL, text=('User Type'))
+        parent.Append(helpString='', id=ID_NETWORKEDITADDMENUSDOSERVER,
+              kind=wx.ITEM_NORMAL, item=('SDO Server'))
+        parent.Append(helpString='', id=ID_NETWORKEDITADDMENUSDOCLIENT,
+              kind=wx.ITEM_NORMAL, item=('SDO Client'))
+        parent.Append(helpString='', id=ID_NETWORKEDITADDMENUPDOTRANSMIT,
+              kind=wx.ITEM_NORMAL, item=('PDO Transmit'))
+        parent.Append(helpString='', id=ID_NETWORKEDITADDMENUPDORECEIVE,
+              kind=wx.ITEM_NORMAL, item=('PDO Receive'))
+        parent.Append(helpString='', id=ID_NETWORKEDITADDMENUMAPVARIABLE,
+              kind=wx.ITEM_NORMAL, item=('Map Variable'))
+        parent.Append(helpString='', id=ID_NETWORKEDITADDMENUUSERTYPE,
+              kind=wx.ITEM_NORMAL, item=('User Type'))
         self.Bind(wx.EVT_MENU, self.OnAddSDOServerMenu,
               id=ID_NETWORKEDITADDMENUSDOSERVER)
         self.Bind(wx.EVT_MENU, self.OnAddSDOClientMenu,
@@ -273,23 +268,23 @@ class networkedit(wx.Frame, NetworkEditorTemplate):
               id=ID_NETWORKEDITADDMENUUSERTYPE)
 
     def _init_coll_HelpMenu_Items(self, parent):
-        parent.Append(help='', id=wx.ID_HELP,
-              kind=wx.ITEM_NORMAL, text=('DS-301 Standard\tF1'))
+        parent.Append(helpString='', id=wx.ID_HELP,
+              kind=wx.ITEM_NORMAL, item=('DS-301 Standard\tF1'))
         # self.Bind(wx.EVT_MENU, self.OnHelpDS301Menu, id=wx.ID_HELP)
-        parent.Append(help='', id=wx.ID_HELP_CONTEXT,
-              kind=wx.ITEM_NORMAL, text=('CAN Festival Docs\tF2'))
+        parent.Append(helpString='', id=wx.ID_HELP_CONTEXT,
+              kind=wx.ITEM_NORMAL, item=('CAN Festival Docs\tF2'))
         # self.Bind(wx.EVT_MENU, self.OnHelpCANFestivalMenu, id=wx.ID_HELP_CONTEXT)
         if Html_Window and self.ModeSolo:
-            parent.Append(help='', id=wx.ID_ABOUT,
-                  kind=wx.ITEM_NORMAL, text=('About'))
+            parent.Append(helpString='', id=wx.ID_ABOUT,
+                  kind=wx.ITEM_NORMAL, item=('About'))
             self.Bind(wx.EVT_MENU, self.OnAboutMenu, id=wx.ID_ABOUT)
 
     def _init_coll_HelpBar_Fields(self, parent):
         parent.SetFieldsCount(3)
 
-        parent.SetStatusText(number=0, text='')
-        parent.SetStatusText(number=1, text='')
-        parent.SetStatusText(number=2, text='')
+        parent.SetStatusText('', i=0)
+        parent.SetStatusText('', i=1)
+        parent.SetStatusText('', i=2)
 
         parent.SetStatusWidths([100, 110, -1])
 
@@ -328,7 +323,7 @@ class networkedit(wx.Frame, NetworkEditorTemplate):
         NetworkEditorTemplate._init_ctrls(self, self)
 
         self.HelpBar = wx.StatusBar(id=ID_NETWORKEDITHELPBAR, name='HelpBar',
-              parent=self, style=wx.ST_SIZEGRIP)
+              parent=self, style=wx.STB_SIZEGRIP)
         self._init_coll_HelpBar_Fields(self.HelpBar)
         self.SetStatusBar(self.HelpBar)
 
@@ -592,7 +587,7 @@ def Display_Exception_Dialog(e_type,e_value,e_tb):
         trcbck_lst.append(trcbck)
         
     # Allow clicking....
-    cap = wx.Window_GetCapture()
+    cap = wx.Window.GetCapture()
     if cap:
         cap.ReleaseMouse()
 
@@ -678,8 +673,8 @@ def AddExceptHook(path, app_version='[No version]'):#, ignored_exceptions=[]):
     sys.excepthook = handle_exception
 
 if __name__ == '__main__':
-    wx.InitAllImageHandlers()
-    
+    init_locale()
+
     # Install a exception handle for bug reports
     AddExceptHook(os.getcwd(),__version__)
     

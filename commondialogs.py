@@ -1308,14 +1308,14 @@ class AddSlaveDialog(wx.Dialog):
 def DCFEntryTableColnames():
     return ["Index", "Subindex", "Size", "Value"]
 
-class DCFEntryValuesTable(wx.grid.PyGridTableBase):
+class DCFEntryValuesTable(wx.grid.GridTableBase):
     
     """
     A custom wxGrid Table using user supplied data
     """
     def __init__(self, parent, data, colnames):
         # The base class must be initialized *first*
-        wx.grid.PyGridTableBase.__init__(self)
+        wx.grid.GridTableBase.__init__(self)
         self.data = data
         self.colnames = colnames
         self.Parent = parent
@@ -1425,13 +1425,6 @@ class DCFEntryValuesTable(wx.grid.PyGridTableBase):
 
 class DCFEntryValuesDialog(wx.Dialog):
     
-    if wx.VERSION < (2, 6, 0):
-        def Bind(self, event, function, id = None):
-            if id is not None:
-                event(self, id, function)
-            else:
-                event(self, function)
-    
     def _init_coll_MainSizer_Items(self, parent):
         parent.Add(self.staticText1, 0, border=20, flag=wx.GROW|wx.TOP|wx.LEFT|wx.RIGHT)
         parent.Add(self.ValuesGrid, 0, border=20, flag=wx.GROW|wx.TOP|wx.LEFT|wx.RIGHT)
@@ -1449,7 +1442,7 @@ class DCFEntryValuesDialog(wx.Dialog):
         parent.Add(self.DeleteButton, 0, border=5, flag=wx.ALL)
         
     def _init_sizers(self):
-        self.MainSizer = wx.FlexGridSizer(cols=1, hgap=0, rows=3, vgap=0)
+        self.MainSizer = wx.FlexGridSizer(cols=1, hgap=0, rows=4, vgap=0)
         self.ButtonPanelSizer = wx.BoxSizer(wx.HORIZONTAL)
         
         self._init_coll_MainSizer_Items(self.MainSizer)
@@ -1478,12 +1471,8 @@ class DCFEntryValuesDialog(wx.Dialog):
         self.ValuesGrid.SetRowLabelSize(0)
         self.ValuesGrid.SetSelectionBackground(wx.WHITE)
         self.ValuesGrid.SetSelectionForeground(wx.BLACK)
-        if wx.VERSION >= (2, 6, 0):
-            self.ValuesGrid.Bind(wx.grid.EVT_GRID_CELL_CHANGE, self.OnValuesGridCellChange)
-            self.ValuesGrid.Bind(wx.grid.EVT_GRID_SELECT_CELL, self.OnValuesGridSelectCell)
-        else:
-            wx.grid.EVT_GRID_CELL_CHANGE(self.ValuesGrid, self.OnValuesGridCellChange)
-            wx.grid.EVT_GRID_SELECT_CELL(self.ValuesGrid, self.OnValuesGridSelectCell)
+        self.ValuesGrid.Bind(wx.grid.EVT_GRID_CELL_CHANGED, self.OnValuesGridCellChange)
+        self.ValuesGrid.Bind(wx.grid.EVT_GRID_SELECT_CELL, self.OnValuesGridSelectCell)
         
         self.AddButton = wx.Button(id=ID_DCFENTRYVALUESDIALOGADDBUTTON, label='Add',
               name='AddButton', parent=self, pos=wx.Point(0, 0),

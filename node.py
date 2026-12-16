@@ -1138,26 +1138,18 @@ class Node:
 
 def BE_to_LE(value):
     """
-    Convert Big Endian to Little Endian 
+    Convert Big Endian to Little Endian
     @param value: value expressed in Big Endian
-    @param size: number of bytes generated
-    @return: a string containing the value converted
+    @return: an integer containing the value converted
     """
-    
-    data = [char for char in value]
-    data.reverse()
-    return int("".join([f"{ord(char):02X}" for char in data]), 16)
+    return int.from_bytes(value, 'little')
 
 def LE_to_BE(value, size):
     """
     Convert Little Endian to Big Endian
     @param value: value expressed in integer
     @param size: number of bytes generated
-    @return: a string containing the value converted
+    @return: a bytes object containing the value converted
     """
-    
-    data = ("%" + str(size * 2) + "." + str(size * 2) + "X") % value
-    list_car = [data[i:i+2] for i in range(0, len(data), 2)]
-    list_car.reverse()
-    return "".join([chr(int(car, 16)) for car in list_car])
+    return value.to_bytes(size, 'little')
 

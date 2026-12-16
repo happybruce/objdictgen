@@ -117,7 +117,7 @@ IECTypeConversion = {
 }
 SizeConversion = {1 : "X", 8 : "B", 16 : "W", 24 : "D", 32 : "D", 40 : "L", 48 : "L", 56 : "L", 64 : "L"}
 
-class SubindexTable(wx.grid.PyGridTableBase):
+class SubindexTable(wx.grid.GridTableBase):
     
     """
     A custom wxGrid Table using user supplied data
@@ -720,7 +720,7 @@ class EditingPanel(wx.SplitterWindow):
                 index = self.ListIndex[selected]
                 if self.Manager.IsCurrentEntry(index):
                     dialog = DCFEntryValuesDialog(self, self.Editable)
-                    dialog.SetValues(self.Table.GetValue(row, col).decode("hex_codec"))
+                    dialog.SetValues(bytes.fromhex(self.Table.GetValue(row, col)))
                     if dialog.ShowModal() == wx.ID_OK and self.Editable:
                         value = dialog.GetValues()
                         self.Manager.SetCurrentEntry(index, row, value, "value", "dcf")
@@ -838,7 +838,7 @@ class EditingPanel(wx.SplitterWindow):
                         elif value.startswith("0x"):
                             value = int(value, 16)
                         else:
-                            value = int(value.encode("hex_codec"), 16)
+                            value = int(value, 16)
                         self.Manager.AddToMasterDCF(node_id, index, subindex, max(1, typeinfos["size"] // 8), value)    
                         self.ParentWindow.OpenMasterDCFDialog(node_id)
 

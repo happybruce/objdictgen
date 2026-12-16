@@ -6,7 +6,7 @@ Main python file is objdictedit.py, must know that this project is only objdictg
 
 My setting is:
 - Python: 3.11.9
-- WxPython: 4.2.1
+- wxPython: Phoenix 4.2.x (4.2.5 recommended; verified on 4.2.1)
 
 Note: For domain type var, default buffer size is 128 bytes, at GetValidTypeInfos() in gen_cfile.py
 

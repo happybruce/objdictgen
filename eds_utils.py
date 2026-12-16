@@ -140,7 +140,7 @@ def ExtractSections(file):
 def ParseCPJFile(filepath):
     networks = []
     # Read file text
-    with open(filepath, 'r') as cpj_handle:
+    with open(filepath, 'r', encoding='utf-8') as cpj_handle:
         cpj_file = cpj_handle.read()
     sections = ExtractSections(cpj_file)
     # Parse assignments for each section
@@ -251,7 +251,7 @@ def ParseCPJFile(filepath):
 def ParseEDSFile(filepath):
     eds_dict = {}
     # Read file text
-    with open(filepath, 'r') as eds_handle:
+    with open(filepath, 'r', encoding='utf-8') as eds_handle:
         eds_file = eds_handle.read()
     sections = ExtractSections(eds_file)
     
@@ -322,7 +322,7 @@ def ParseEDSFile(filepath):
                 # verify that there is no whitespace into keyname
                 if keyname.isalnum():
                     # value can be preceded and followed by whitespaces, so we escape them
-                    value = value.strip()
+                    value = value.split(";")[0].strip()
                     # First case, value starts with "$NODEID", then it's a formula
                     if value.upper().startswith("$NODEID"):
                         try:
@@ -397,6 +397,49 @@ def ParseEDSFile(filepath):
             VerifyValue(values, section_name, "DefaultValue")
             
     return eds_dict
+
+def ParseDCFFile(filepath):
+    dcf_dict = {}
+    current_entry = None
+
+    with open(filepath, 'r', encoding='utf-8') as dcf_handle:
+        for line_number, raw_line in enumerate(dcf_handle, 1):
+            line = raw_line.split(';', 1)[0].strip()
+            if not line:
+                continue
+
+            if line.startswith('[') and line.endswith(']'):
+                section_name = line[1:-1].strip()
+                try:
+                    current_entry = int(section_name, 16) if section_name.lower().startswith('0x') else None
+                except ValueError:
+                    current_entry = None
+                if current_entry is not None:
+                    if current_entry in dcf_dict:
+                        raise SyntaxError(f'"[{section_name}]" section is defined two times')
+                    dcf_dict[current_entry] = {}
+                continue
+
+            if current_entry is None or '=' not in line:
+                continue
+
+            keyname, value = [part.strip() for part in line.split('=', 1)]
+            if not keyname.isalnum():
+                raise SyntaxError(f'"{keyname}" is not a valid DCF keyname on line {line_number}')
+            if value.startswith('0x') or value.startswith('-0x'):
+                computed_value = int(value, 16)
+            elif value.isdigit() or value.startswith('-') and value[1:].isdigit():
+                computed_value = int(value)
+            else:
+                computed_value = value
+            dcf_dict[current_entry][keyname.upper()] = computed_value
+
+    for entry, values in dcf_dict.items():
+        values.setdefault('OBJECTTYPE', 7)
+        if 'PARAMETERNAME' not in values or 'DATATYPE' not in values or 'ACCESSTYPE' not in values:
+            raise SyntaxError(f'Object 0x{entry:04X} is missing a required attribute')
+
+    return dcf_dict
 
 def VerifyValue(values, section_name, param):
     if param.upper() in values:
@@ -658,8 +701,9 @@ def GenerateNode(filepath, nodeID = 0):
     # Create a new node
     Node = node.Node(id = nodeID)
     try:
-        # Parse file and extract dictionary of EDS entry
-        eds_dict = ParseEDSFile(filepath)
+        # Parse file and extract dictionary of EDS or DCF entries
+        parser = ParseDCFFile if os.path.splitext(filepath)[1].lower() == ".dcf" else ParseEDSFile
+        eds_dict = parser(filepath)
         # Extract Profile Number from Device Type entry
         ProfileNb = eds_dict[0x1000].get("DEFAULTVALUE", 0) & 0x0000ffff
         # If profile is not DS-301 or DS-302

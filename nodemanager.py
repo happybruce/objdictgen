@@ -370,7 +370,27 @@ class NodeManager:
     """
     def ExportCurrentToEDSFile(self, filepath):
         return eds_utils.GenerateEDSFile(filepath, self.CurrentNode)
+
+    """
+    Import an dcf file and store it in a new buffer if no node edited
+    """
+    def ImportCurrentFromDCFFile(self, filepath):
+        # Generate node from definition in a xml file
+        result = eds_utils.GenerateNode(filepath)
+        if isinstance(result, Node):
+            self.CurrentNode = result
+            index = self.AddNodeBuffer(self.CurrentNode.Copy(), False)
+            self.SetCurrentFilePath("")
+            return index
+        else:
+            return result
     
+    """
+    Export to an dcf file and store it in a new buffer if no node edited
+    """
+    def ExportCurrentToDCFFile(self, filepath):
+        return eds_utils.GenerateEDSFile(filepath, self.CurrentNode)
+
     """
     Build the C definition of Object Dictionary for current node 
     """
@@ -721,7 +741,7 @@ class NodeManager:
                     try:
                         if len(value) % 2 != 0:
                             value = "0" + value
-                        value = value.decode('hex_codec')
+                        value = bytes.fromhex(value)
                         node.SetEntry(index, subIndex, value)
                     except:
                         pass
@@ -1109,7 +1129,7 @@ class NodeManager:
                                 editor["value"] = "dcf"
                             else:
                                 editor["value"] = "domain"
-                            dic["value"] =  codecs.encode(str.encode(dic["value"]), 'hex_codec')
+                            dic["value"] = codecs.encode(bytes(dic["value"]), 'hex_codec').decode('ascii')
                         elif dic["type"] == "BOOLEAN":
                             editor["value"] = "bool"
                             dic["value"] = BoolType[dic["value"]]
