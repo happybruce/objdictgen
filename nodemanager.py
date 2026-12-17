@@ -29,7 +29,7 @@ from node import *
 import eds_utils, gen_cfile
 
 from types import *
-import os, re, codecs
+import os, re
 
 UndoBufferLength = 20
 
@@ -1129,7 +1129,10 @@ class NodeManager:
                                 editor["value"] = "dcf"
                             else:
                                 editor["value"] = "domain"
-                            dic["value"] = codecs.encode(bytes(dic["value"]), 'hex_codec').decode('ascii')
+                            value = dic["value"]
+                            if isinstance(value, str):
+                                value = value.encode("utf-8")
+                            dic["value"] = bytes(value).hex()
                         elif dic["type"] == "BOOLEAN":
                             editor["value"] = "bool"
                             dic["value"] = BoolType[dic["value"]]
