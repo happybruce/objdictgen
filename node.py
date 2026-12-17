@@ -330,7 +330,7 @@ def FindSubentryInfos(index, subIndex, mappingdictionary, compute=True):
                         idx += 1
             elif subIndex == 0:
                 infos = mappingdictionary[base_index]["values"][0].copy()
-            if infos is not None and compute:
+            if infos is not None and compute and not infos.get("_dcf_literal_name"):
                 infos["name"] = StringFormat(infos["name"], (index - base_index) // incr + 1, subIndex)
             return infos
     return None
@@ -350,12 +350,12 @@ def FindMapVariableList(mappingdictionary, Node, compute=True):
                         values = Node.GetEntry(index)
                         for i in range(len(values) - 1):
                             computed_name = name
-                            if compute:
+                            if compute and not mappingdictionary[index]["values"][subIndex].get("_dcf_literal_name"):
                                 computed_name = StringFormat(computed_name, 1, i + 1)
                             listvar.append((index, i + 1, infos["size"], computed_name))
                     else:
                         computed_name = name
-                        if compute:
+                        if compute and not mappingdictionary[index]["values"][subIndex].get("_dcf_literal_name"):
                             computed_name = StringFormat(computed_name, 1, subIndex)
                         listvar.append((index, subIndex, infos["size"], computed_name))
     return listvar
@@ -569,7 +569,10 @@ class Node:
                 self.Dictionary[index] = [value]
                 return True
         elif subIndex > 0 and type(self.Dictionary[index]) == list and subIndex == len(self.Dictionary[index]) + 1:
+            count = len(self.Dictionary[index])
             self.Dictionary[index].append(value)
+            if getattr(self, "DCFSubindexZero", {}).get(index) == count:
+                self.DCFSubindexZero[index] = count + 1
             return True
         return False
 
@@ -578,7 +581,12 @@ class Node:
     """
     def SetEntry(self, index, subIndex = None, value = None):
         if index in self.Dictionary:
-            if not subIndex:
+            if (subIndex == 0 and type(self.Dictionary[index]) == list
+                    and index in getattr(self, "DCFSubindexZero", {})):
+                if value is not None:
+                    self.DCFSubindexZero[index] = value
+                return True
+            elif not subIndex:
                 if value != None:
                     self.Dictionary[index] = value
                 return True
@@ -627,11 +635,14 @@ class Node:
         if index in self.Dictionary:
             if not subIndex:
                 self.Dictionary.pop(index)
+                getattr(self, "DCFSubindexZero", {}).pop(index, None)
                 if index in self.ParamsDictionary:
                     self.ParamsDictionary.pop(index)
                 return True
             elif type(self.Dictionary[index]) == list and subIndex == len(self.Dictionary[index]):
                 self.Dictionary[index].pop(subIndex - 1)
+                if getattr(self, "DCFSubindexZero", {}).get(index) == subIndex:
+                    self.DCFSubindexZero[index] = subIndex - 1
                 if index in self.ParamsDictionary:
                     if subIndex in self.ParamsDictionary[index]:
                         self.ParamsDictionary[index].pop(subIndex)
@@ -662,7 +673,7 @@ class Node:
         if index in self.Dictionary:
             if subIndex == None:
                 if type(self.Dictionary[index]) == list:
-                    values = [len(self.Dictionary[index])]
+                    values = [getattr(self, "DCFSubindexZero", {}).get(index, len(self.Dictionary[index]))]
                     for value in self.Dictionary[index]:
                         values.append(self.CompileValue(value, index, compute))
                     return values
@@ -670,7 +681,7 @@ class Node:
                     return self.CompileValue(self.Dictionary[index], index, compute)
             elif subIndex == 0:
                 if type(self.Dictionary[index]) == list:
-                    return len(self.Dictionary[index])
+                    return getattr(self, "DCFSubindexZero", {}).get(index, len(self.Dictionary[index]))
                 else:
                     return self.CompileValue(self.Dictionary[index], index, compute)
             elif type(self.Dictionary[index]) == list and 0 < subIndex <= len(self.Dictionary[index]):

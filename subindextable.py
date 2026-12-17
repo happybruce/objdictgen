@@ -788,14 +788,18 @@ class EditingPanel(wx.SplitterWindow):
                 if self.Manager.IsCurrentEntry(index):
                     showpopup = False
                     infos = self.Manager.GetEntryInfos(index)
-                    if 0x2000 <= index <= 0x5FFF and infos["struct"] & OD_MultipleSubindexes or infos["struct"] & OD_IdenticalSubindexes:
+                    dcf_node = getattr(self.Manager, "CurrentNode", None)
+                    if ((0x2000 <= index <= 0x5FFF or hasattr(dcf_node, "DCFSource"))
+                            and infos["struct"] & OD_MultipleSubindexes
+                            or infos["struct"] & OD_IdenticalSubindexes):
                         showpopup = True
                         self.SubindexGridMenu.FindItemByPosition(0).Enable(True)
                         self.SubindexGridMenu.FindItemByPosition(1).Enable(True)
                     else:
                         self.SubindexGridMenu.FindItemByPosition(0).Enable(False)
                         self.SubindexGridMenu.FindItemByPosition(1).Enable(False)
-                    if self.Table.GetColLabelValue(event.GetCol(), False) == "value":
+                    if (self.Table.GetColLabelValue(event.GetCol(), False) == "value"
+                            and self.Table.GetEditor(event.GetRow(), event.GetCol()) is not None):
                         showpopup = True
                         self.SubindexGridMenu.FindItemByPosition(3).Enable(True)
                     else:

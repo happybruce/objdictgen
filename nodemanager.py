@@ -26,7 +26,7 @@
 import pickle
 
 from node import *
-import eds_utils, gen_cfile
+import dcf_utils, eds_utils, gen_cfile
 
 from types import *
 import os, re
@@ -300,7 +300,8 @@ class NodeManager:
                 nodename, _ = os.path.splitext(bname)
                 node.SetNodeName(nodename)
             self.CurrentNode = node
-            self.CurrentNode.SetNodeID(0)
+            if not hasattr(self.CurrentNode, "DCFSource"):
+                self.CurrentNode.SetNodeID(0)
             # Add a new buffer and defining current state
             index = self.AddNodeBuffer(self.CurrentNode.Copy(), True)
             self.SetCurrentFilePath(filepath)
@@ -375,8 +376,7 @@ class NodeManager:
     Import an dcf file and store it in a new buffer if no node edited
     """
     def ImportCurrentFromDCFFile(self, filepath):
-        # Generate node from definition in a xml file
-        result = eds_utils.GenerateNode(filepath)
+        result = dcf_utils.GenerateDCFNode(filepath)
         if isinstance(result, Node):
             self.CurrentNode = result
             index = self.AddNodeBuffer(self.CurrentNode.Copy(), False)
@@ -389,7 +389,7 @@ class NodeManager:
     Export to an dcf file and store it in a new buffer if no node edited
     """
     def ExportCurrentToDCFFile(self, filepath):
-        return eds_utils.GenerateEDSFile(filepath, self.CurrentNode)
+        return dcf_utils.GenerateDCFFile(filepath, self.CurrentNode)
 
     """
     Build the C definition of Object Dictionary for current node 
@@ -411,7 +411,7 @@ class NodeManager:
         if node == None:
             node = self.CurrentNode
         # Informations about entry
-        length = node.GetEntry(index, 0)
+        length = len(node.Dictionary[index]) if hasattr(node, "DCFSource") else node.GetEntry(index, 0)
         infos = node.GetEntryInfos(index)
         subentry_infos = node.GetSubentryInfos(index, 1)
         # Get default value for subindex
@@ -427,7 +427,8 @@ class NodeManager:
                 self.BufferCurrentNode()
             return None
         # Second case entry is array, only possible for manufacturer specific
-        elif infos["struct"] & OD_MultipleSubindexes and 0x2000 <= index <= 0x5FFF:
+        elif infos["struct"] & OD_MultipleSubindexes and (
+                0x2000 <= index <= 0x5FFF or hasattr(node, "DCFSource")):
             values = {"name" : "Undefined", "type" : 5, "access" : "rw", "pdo" : True}
             for i in range(1, min(number,0xFE-length) + 1):
                 node.AddMappingEntry(index, length + i, values = values.copy())
@@ -444,13 +445,16 @@ class NodeManager:
     def RemoveSubentriesFromCurrent(self, index, number):
         # Informations about entry
         infos = self.GetEntryInfos(index)
-        length = self.CurrentNode.GetEntry(index, 0)
+        length = (len(self.CurrentNode.Dictionary[index]) if hasattr(self.CurrentNode, "DCFSource")
+                  else self.CurrentNode.GetEntry(index, 0))
         if "nbmin" in infos:
             nbmin = infos["nbmin"]
         else:
             nbmin = 1
         # Entry is a record, or is an array of manufacturer specific
-        if infos["struct"] & OD_IdenticalSubindexes or 0x2000 <= index <= 0x5FFF and infos["struct"] & OD_IdenticalSubindexes:
+        if (infos["struct"] & OD_IdenticalSubindexes or
+                hasattr(self.CurrentNode, "DCFSource") and infos["struct"] & OD_MultipleSubindexes or
+                0x2000 <= index <= 0x5FFF and infos["struct"] & OD_IdenticalSubindexes):
             for i in range(min(number, length - nbmin)):
                 self.RemoveCurrentVariable(index, length - i)
             self.BufferCurrentNode()
@@ -581,6 +585,8 @@ class NodeManager:
             node = self.CurrentNode
         if node.IsEntry(index, subindex):
             subentry_infos = self.GetSubentryInfos(index, subindex)
+            if hasattr(node, "DCFSource") and subentry_infos["type"] == 0x0F:
+                raise ValueError("Editing DOMAIN values in DCF files is not supported")
             if "default" in subentry_infos:
                 default = subentry_infos["default"]
             else:
@@ -594,6 +600,10 @@ class NodeManager:
     method
     """
     def RemoveCurrentVariable(self, index, subIndex = None):
+        if hasattr(self.CurrentNode, "DCFSource"):
+            if self.CurrentNode.RemoveEntry(index, subIndex):
+                self.CurrentNode.RemoveMappingEntry(index, subIndex)
+            return
         Mappings = self.CurrentNode.GetMappings()
         if index < 0x1000 and subIndex == None:
             type = self.CurrentNode.GetEntry(index, 1)
@@ -718,6 +728,8 @@ class NodeManager:
             node = self.CurrentNode
         if node and node.IsEntry(index):
             if name == "value":
+                if hasattr(node, "DCFSource") and editor in ("domain", "dcf"):
+                    raise ValueError("Editing DOMAIN values in DCF files is not supported")
                 if editor == "map":
                     value = node.GetMapValue(value)
                     if value is not None:
@@ -1102,6 +1114,8 @@ class NodeManager:
                 if isinstance(values, list) and i == 0:
                     if 0x1600 <= index <= 0x17FF or 0x1A00 <= index <= 0x1C00:
                         editor["access"] = "raccess"
+                    if hasattr(node, "DCFSource") and infos["access"] in ("rw", "wo"):
+                        editor["value"] = "number"
                 else:
                     if infos["user_defined"]:
                         if entry_infos["struct"] & OD_IdenticalSubindexes:
@@ -1125,7 +1139,9 @@ class NodeManager:
                         elif dic["type"] in ["TIME_OF_DAY","TIME_DIFFERENCE"]:
                             editor["value"] = "time"
                         elif dic["type"] == "DOMAIN":
-                            if index == 0x1F22:
+                            if hasattr(node, "DCFSource"):
+                                editor["value"] = None
+                            elif index == 0x1F22:
                                 editor["value"] = "dcf"
                             else:
                                 editor["value"] = "domain"
