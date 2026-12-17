@@ -64,11 +64,13 @@ def GetValidTypeInfos(typename, items=[]):
         if result:
             values = result.groups()
             if values[0] == "UNSIGNED" and int(values[1]) in [i * 8 for i in range(1, 9)]:
-                typeinfos = (f"UNS{values[1]}", None, f"uint{values[1]}", True)
+                width = next(width for width in (8, 16, 32, 64) if width >= int(values[1]))
+                typeinfos = (f"uint{width}_t", None, f"uint{values[1]}", True)
             elif values[0] == "INTEGER" and int(values[1]) in [i * 8 for i in range(1, 9)]:
-                typeinfos = (f"INTEGER{values[1]}", None, f"int{values[1]}", False)
+                width = next(width for width in (8, 16, 32, 64) if width >= int(values[1]))
+                typeinfos = (f"int{width}_t", None, f"int{values[1]}", False)
             elif values[0] == "REAL" and int(values[1]) in (32, 64):
-                typeinfos = (f"{values[0]}{values[1]}", None, f"real{values[1]}", False)
+                typeinfos = ("float" if values[1] == "32" else "double", None, f"real{values[1]}", False)
             elif values[0] in ["VISIBLE_STRING", "OCTET_STRING"]:
                 size = default_string_size
                 for item in items:
@@ -79,12 +81,14 @@ def GetValidTypeInfos(typename, items=[]):
             elif values[0] == "DOMAIN":
                 size = 0
                 for item in items:
+                    if isinstance(item, str):
+                        item = item.encode("utf-8")
                     size = max(size, len(item))
                 if size == 0:
                     size = 128 # TODO:
-                typeinfos = ("UNS8", size, "domain", False)
+                typeinfos = ("uint8_t", size, "domain", False)
             elif values[0] == "BOOLEAN":
-                typeinfos = ("UNS8", None, "boolean", False)
+                typeinfos = ("uint8_t", None, "boolean", False)
             else:
                 raise ValueError(f"""!!! {typename} isn't a valid type for CanFestival.""")
             if typeinfos[2] not in ["visible_string", "domain"]:
@@ -97,11 +101,13 @@ def ComputeValue(type, value):
     if type == "visible_string":
         return f"\"{value}\"", ""
     elif type == "domain":
-        tempVal = "\"%s\""%''.join(["\\x%2.2x"%ord(char) for char in value])
+        if isinstance(value, str):
+            value = value.encode("utf-8")
+        tempVal = "\"%s\""%''.join(["\\x%2.2x"%byte for byte in value])
         if len(tempVal) <= 2: # empty, only " and "
             return "NULL", ""
         else:
-            return f"(UNS8*){tempVal}", ""
+            return f"(uint8_t *){tempVal}", ""
     elif type.startswith("real"):
         return f"{value:.6f}", ""
     else:
@@ -109,6 +115,11 @@ def ComputeValue(type, value):
             return f"0x{value:X}", f"  /* {value} */"
         else:
             return f"-0x{0-value:X}", f"  /* {value} */"
+
+def DomainInitializer(value):
+    if isinstance(value, str):
+        value = value.encode("utf-8")
+    return "{%s}" % (", ".join(f"0x{byte:02X}" for byte in value) or "0")
 
 def WriteFile(filepath, content):
     with open(filepath, "w") as cfile:
@@ -156,10 +167,10 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
     
     valueRangeContent = ""
     strDefine = "\n#define valueRange_EMC 0x9F /* Type for index 0x1003 subindex 0x00 (only set of value 0 is possible) */"
-    strSwitch = """    case valueRange_EMC:
-      if (*(UNS8*)value != (UNS8)0) return OD_VALUE_RANGE_EXCEEDED;
-      break;\n"""
-    internal_types["valueRange_EMC"] = ("UNS8", "", "valueRange_EMC", True)
+    strSwitch = """        case valueRange_EMC:
+            if (*(uint8_t *)value != (uint8_t)0) return OD_VALUE_RANGE_EXCEEDED;
+            break;\n"""
+    internal_types["valueRange_EMC"] = ("uint8_t", "", "valueRange_EMC", True)
     num = 0
     for index in rangelist:
         rangename = Node.GetEntryName(index)
@@ -169,23 +180,23 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
             typeindex = Node.GetEntry(index, 1)
             typename = Node.GetTypeName(typeindex)
             typeinfos = GetValidTypeInfos(typename)
-            internal_types[rangename] = (typeinfos[0], typeinfos[1], "valueRange_%d"%num)
+            internal_types[rangename] = (typeinfos[0], typeinfos[1], "valueRange_%d"%num, typeinfos[3])
             minvalue = Node.GetEntry(index, 2)
             maxvalue = Node.GetEntry(index, 3)
             strDefine += f"\n#define valueRange_{num} 0x{index:02X} /* Type {typeinfos[0]}, {minvalue} < value < {maxvalue} */"
-            strSwitch += f"    case valueRange_{num}:\n"
+            strSwitch += f"        case valueRange_{num}:\n"
             if typeinfos[3] and minvalue <= 0:
-                strSwitch += "      /* Negative or null low limit ignored because of unsigned type */;\n"
+                strSwitch += "            /* Negative or null low limit ignored because of unsigned type */\n"
             else:
-                strSwitch += f"      if (*({typeinfos[0]})value < ({typeinfos[0]}){minvalue}) return OD_VALUE_TOO_LOW;\n"
-            strSwitch += f"      if (*({typeinfos[0]})value > ({typeinfos[0]}){maxvalue}) return OD_VALUE_TOO_HIGH;\n"
-            strSwitch += "    break;\n"
+                strSwitch += f"            if (*({typeinfos[0]} *)value < ({typeinfos[0]}){minvalue}) return OD_VALUE_TOO_LOW;\n"
+            strSwitch += f"            if (*({typeinfos[0]} *)value > ({typeinfos[0]}){maxvalue}) return OD_VALUE_TOO_HIGH;\n"
+            strSwitch += "            break;\n"
 
     valueRangeContent += strDefine
-    valueRangeContent += "\nUNS32 %(NodeName)s_valueRangeTest (UNS8 typeValue, void * value)\n{"%texts
-    valueRangeContent += "\n  switch (typeValue) {\n"
+    valueRangeContent += "\nuint32_t %(NodeName)s_valueRangeTest (uint8_t typeValue, void *value)\n{"%texts
+    valueRangeContent += "\n    switch (typeValue) {\n"
     valueRangeContent += strSwitch
-    valueRangeContent += "  }\n  return 0;\n}\n"
+    valueRangeContent += "    }\n    return 0;\n}\n"
 
 #-------------------------------------------------------------------------------
 #            Creation of the mapped variables and object dictionary
@@ -230,13 +241,15 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                 texts["suffixe"] = ""
             
             texts["value"], texts["comment"] = ComputeValue(typeinfos[2], values)
+            if typename == "DOMAIN":
+                texts["value"] = DomainInitializer(values)
             
             if index in variablelist:
                 texts["name"] = UnDigitName(FormatName(subentry_infos["name"]))
                 strDeclareHeader += "extern %(subIndexType)s %(name)s%(suffixe)s;    /* Mapped at index 0x%(index)04X, subindex 0x00*/\n"%texts
                 mappedVariableContent += "%(subIndexType)s %(name)s%(suffixe)s = %(value)s;    /* Mapped at index 0x%(index)04X, subindex 0x00 */\n"%texts
             else:
-                strIndex += "                    %(subIndexType)s %(NodeName)s_obj%(index)04X%(suffixe)s = %(value)s;%(comment)s\n"%texts
+                strIndex += "%(subIndexType)s %(NodeName)s_obj%(index)04X%(suffixe)s = %(value)s;%(comment)s\n"%texts
             values = [values]
         else:
             subentry_infos = Node.GetSubentryInfos(index, 0)
@@ -249,7 +262,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
             texts["subIndexType"] = typeinfos[0]
             if subentry_infos["access"].upper() == "CONST":
                 texts["subIndexType"] = "const " + texts["subIndexType"]
-            strIndex += "                    %(subIndexType)s %(NodeName)s_highestSubIndex_obj%(index)04X = %(value)d; /* number of subindex - 1*/\n"%texts
+            strIndex += "%(subIndexType)s %(NodeName)s_highestSubIndex_obj%(index)04X = %(value)d; /* number of subindex - 1*/\n"%texts
             
             # Entry type is ARRAY
             if entry_infos["struct"] & OD_IdenticalSubindexes:
@@ -262,19 +275,19 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
 
                 if typeinfos[1] is not None:
                     texts["suffixe"] = "[%d]"%typeinfos[1]
-                    texts["type_suffixe"] = "*"
+                    texts["type_suffixe"] = " *"
                     if subentry_infos["access"].upper() == "CONST":
-                        texts["type_suffixe"] += " const "
+                        texts["type_suffixe"] += "const "
                 else:
                     texts["suffixe"] = ""
-                    texts["type_suffixe"] = ""
+                    texts["type_suffixe"] = " "
                 texts["length"] = values[0]
                 if index in variablelist:
                     texts["name"] = UnDigitName(FormatName(entry_infos["name"]))
                     texts["values_count"] =  str(len(values)-1)
                     if subentry_infos["access"].upper() == "CONST":
-                        strDeclareHeader += "extern %(subIndexType)s%(type_suffixe)s %(name)s[%(values_count)s];    /* Mapped at index 0x%(index)04X, subindex 0x01 - 0x%(length)02X */\n"%texts
-                        mappedVariableContent += "%(subIndexType)s%(type_suffixe)s %(name)s[] =    /* Mapped at index 0x%(index)04X, subindex 0x01 - 0x%(length)02X */\n  {\n"%texts
+                        strDeclareHeader += "extern %(subIndexType)s%(type_suffixe)s%(name)s[%(values_count)s];    /* Mapped at index 0x%(index)04X, subindex 0x01 - 0x%(length)02X */\n"%texts
+                        mappedVariableContent += "%(subIndexType)s%(type_suffixe)s%(name)s[] =    /* Mapped at index 0x%(index)04X, subindex 0x01 - 0x%(length)02X */\n{\n"%texts
                     else:
                         strDeclareHeader += "extern %(subIndexType)s %(name)s[%(values_count)s]%(suffixe)s;    /* Mapped at index 0x%(index)04X, subindex 0x01 - 0x%(length)02X */\n"%texts
                         mappedVariableContent += "%(subIndexType)s %(name)s[]%(suffixe)s =    /* Mapped at index 0x%(index)04X, subindex 0x01 - 0x%(length)02X */\n{\n"%texts
@@ -287,20 +300,20 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                             if len(value) == 2 and typename == "DOMAIN":
                                 raise ValueError("\nDomain variable not initialized2\nindex : 0x%04X\nsubindex : 0x%02X"%(index, subIndex))
                             if subentry_infos["access"].upper() == "CONST" and typeinfos[2] == "visible_string":
-                                mappedVariableContent += "  (const char[]){%s}%s%s\n"%(value, sep, comment)
+                                mappedVariableContent += "    (const char[]){%s}%s%s\n"%(value, sep, comment)
                             else:
-                                mappedVariableContent += "  %s%s%s\n"%(value, sep, comment)
+                                mappedVariableContent += "    %s%s%s\n"%(value, sep, comment)
                     mappedVariableContent += "};\n"
                 else:
-                    strIndex += "                    %(subIndexType)s%(type_suffixe)s %(NodeName)s_obj%(index)04X[] = \n                    {\n"%texts
+                    strIndex += "%(subIndexType)s%(type_suffixe)s%(NodeName)s_obj%(index)04X[] =\n{\n"%texts
                     for subIndex, value in enumerate(values):
                         sep = ","
                         if subIndex > 0:
                             if subIndex == len(values)-1:
                                 sep = ""
                             value, comment = ComputeValue(typeinfos[2], value)
-                            strIndex += "                      %s%s%s\n"%(value, sep, comment)
-                    strIndex += "                    };\n"
+                            strIndex += "    %s%s%s\n"%(value, sep, comment)
+                    strIndex += "};\n"
             else:
                 
                 texts["parent"] = UnDigitName(FormatName(entry_infos["name"]))
@@ -324,16 +337,15 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                         else:
                             texts["suffixe"] = ""
                         texts["value"], texts["comment"] = ComputeValue(typeinfos[2], value)
+                        if typename == "DOMAIN":
+                            texts["value"] = DomainInitializer(value)
                         texts["name"] = FormatName(subentry_infos["name"])
                         if index in variablelist:
                             strDeclareHeader += "extern "
-                            if subentry_infos["access"].upper() == "CONST":
-                                mappedVariableContent += "const "
-                                strDeclareHeader += "const "
                             strDeclareHeader += "%(subIndexType)s %(parent)s_%(name)s%(suffixe)s;    /* Mapped at index 0x%(index)04X, subindex 0x%(subIndex)02X */\n"%texts
                             mappedVariableContent += "%(subIndexType)s %(parent)s_%(name)s%(suffixe)s = %(value)s;    /* Mapped at index 0x%(index)04X, subindex 0x%(subIndex)02X */\n"%texts
                         else:
-                            strIndex += "                    %(subIndexType)s %(NodeName)s_obj%(index)04X_%(name)s%(suffixe)s = %(value)s;%(comment)s\n"%texts
+                            strIndex += "%(subIndexType)s %(NodeName)s_obj%(index)04X_%(name)s%(suffixe)s = %(value)s;%(comment)s\n"%texts
         
         # Generating Dictionary C++ entry
         if callbacks:
@@ -342,14 +354,14 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
             else:
                 name = "%(NodeName)s_Index%(index)04X"%texts
             name=UnDigitName(name)
-            strIndex += "                    ODCallback_t %s_callbacks[] = \n                    {\n"%name
+            strIndex += "ODCallback_t %s_callbacks[] =\n{\n"%name
             for subIndex in range(len(values)):
-                strIndex += "                      NULL,\n"
-            strIndex += "                    };\n"
+                strIndex += "    NULL,\n"
+            strIndex += "};\n"
             indexCallbacks[index] = "*callbacks = %s_callbacks; "%name
         else:
             indexCallbacks[index] = ""
-        strIndex += "                    const subindex %(NodeName)s_Index%(index)04X[] = \n                    {\n"%texts
+        strIndex += "const subindex %(NodeName)s_Index%(index)04X[] =\n{\n"%texts
         for subIndex in range(len(values)):
             subentry_infos = Node.GetSubentryInfos(index, subIndex)
             params_infos = Node.GetParamsEntry(index,subIndex)
@@ -387,7 +399,10 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
                 else:
                   sizeof = str(max(len(values[subIndex]), default_string_size))
             elif typeinfos[2] == "domain":
-                sizeof = str(len(values[subIndex]))
+                domain_value = values[subIndex]
+                if isinstance(domain_value, str):
+                    domain_value = domain_value.encode("utf-8")
+                sizeof = str(len(domain_value))
             else:
                 sizeof = "sizeof (%s)"%typeinfos[0]
             params = Node.GetParamsEntry(index, subIndex)
@@ -396,13 +411,17 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
             else:
                 save = ""
             if subentry_infos["access"].upper() == "CONST":
-                strIndex += "                      { %s%s, %s, %s, .pObjectConst=&%s }%s\n"%(subentry_infos["access"].upper(),save,typeinfos[2],sizeof,UnDigitName(name),sep)
+                strIndex += "    { %s%s, %s, %s, .pObjectConst=&%s }%s\n"%(subentry_infos["access"].upper(),save,typeinfos[2],sizeof,UnDigitName(name),sep)
             else:
-                strIndex += "                      { %s%s, %s, %s, .pObject=&%s }%s\n"%(subentry_infos["access"].upper(),save,typeinfos[2],sizeof,UnDigitName(name),sep)
+                strIndex += "    { %s%s, %s, %s, .pObject=&%s }%s\n"%(subentry_infos["access"].upper(),save,typeinfos[2],sizeof,UnDigitName(name),sep)
             pointer_name = pointers_dict.get((index, subIndex), None)
             if pointer_name is not None:
-                pointedVariableContent += "%s* %s = &%s;\n"%(typeinfos[0], pointer_name, name)
-        strIndex += "                    };\n"
+                pointer_type = typeinfos[0]
+                if subentry_infos["access"].upper() == "CONST":
+                    pointer_type = "const " + pointer_type
+                target = name if typeinfos[2] in ("visible_string", "domain") else "&" + name
+                pointedVariableContent += "%s *%s = %s;\n"%(pointer_type, pointer_name, target)
+        strIndex += "};\n"
         indexContents[index] = strIndex
         
 #-------------------------------------------------------------------------------
@@ -413,42 +432,42 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
         entry_infos = Node.GetEntryInfos(0x1003)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x1003] = """\n/* index 0x1003 :   %(EntryName)s */
-                    UNS8 %(NodeName)s_highestSubIndex_obj1003 = 0; /* number of subindex - 1*/
-                    UNS32 %(NodeName)s_obj1003[] = 
-                    {
-                      0x0	/* 0 */
-                    };
-                    ODCallback_t %(NodeName)s_Index1003_callbacks[] = 
-                    {
-                      NULL,
-                      NULL,
-                    };
-                    const subindex %(NodeName)s_Index1003[] = 
-                    {
-                      { RW, valueRange_EMC, sizeof (UNS8), .pObject=(void*)&%(NodeName)s_highestSubIndex_obj1003 },
-                      { RO, uint32, sizeof (UNS32), .pObject=(void*)&%(NodeName)s_obj1003[0] }
-                    };
+uint8_t %(NodeName)s_highestSubIndex_obj1003 = 0; /* number of subindex - 1*/
+uint32_t %(NodeName)s_obj1003[] =
+{
+    0x0 /* 0 */
+};
+ODCallback_t %(NodeName)s_Index1003_callbacks[] =
+{
+    NULL,
+    NULL,
+};
+const subindex %(NodeName)s_Index1003[] =
+{
+    { RW, valueRange_EMC, sizeof (uint8_t), .pObject=(void *)&%(NodeName)s_highestSubIndex_obj1003 },
+    { RO, uint32, sizeof (uint32_t), .pObject=(void *)&%(NodeName)s_obj1003[0] }
+};
 """%texts
 
     if 0x1005 not in communicationlist:
         entry_infos = Node.GetEntryInfos(0x1005)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x1005] = """\n/* index 0x1005 :   %(EntryName)s */
-                    UNS32 %(NodeName)s_obj1005 = 0x0;   /* 0 */
+uint32_t %(NodeName)s_obj1005 = 0x0;   /* 0 */
 """%texts
 
     if 0x1006 not in communicationlist:
         entry_infos = Node.GetEntryInfos(0x1006)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x1006] = """\n/* index 0x1006 :   %(EntryName)s */
-                    UNS32 %(NodeName)s_obj1006 = 0x0;   /* 0 */
+uint32_t %(NodeName)s_obj1006 = 0x0;   /* 0 */
 """%texts
 
     if 0x1014 not in communicationlist:
         entry_infos = Node.GetEntryInfos(0x1014)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x1014] = """\n/* index 0x1014 :   %(EntryName)s */
-                    UNS32 %(NodeName)s_obj1014 = 0x80 + 0x%(NodeID)02X;   /* 128 + NodeID */
+uint32_t %(NodeName)s_obj1014 = 0x80 + 0x%(NodeID)02X;   /* 128 + NodeID */
 """%texts
 
     if 0x1016 in communicationlist:
@@ -458,29 +477,29 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
         entry_infos = Node.GetEntryInfos(0x1016)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x1016] = """\n/* index 0x1016 :   %(EntryName)s */
-                    UNS8 %(NodeName)s_highestSubIndex_obj1016 = 0;
-                    UNS32 %(NodeName)s_obj1016[] = {0};
+uint8_t %(NodeName)s_highestSubIndex_obj1016 = 0;
+uint32_t %(NodeName)s_obj1016[] = {0};
 """%texts
     
     if 0x1017 not in communicationlist:
         entry_infos = Node.GetEntryInfos(0x1017)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x1017] = """\n/* index 0x1017 :   %(EntryName)s */ 
-                    UNS16 %(NodeName)s_obj1017 = 0x0;   /* 0 */
+uint16_t %(NodeName)s_obj1017 = 0x0;   /* 0 */
 """%texts
     
     if 0x100C not in communicationlist:
         entry_infos = Node.GetEntryInfos(0x100C)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x100C] = """\n/* index 0x100C :   %(EntryName)s */ 
-                    UNS16 %(NodeName)s_obj100C = 0x0;   /* 0 */
+uint16_t %(NodeName)s_obj100C = 0x0;   /* 0 */
 """%texts
     
     if 0x100D not in communicationlist:
         entry_infos = Node.GetEntryInfos(0x100D)
         texts["EntryName"] = entry_infos["name"]
         indexContents[0x100D] = """\n/* index 0x100D :   %(EntryName)s */ 
-                    UNS8 %(NodeName)s_obj100D = 0x0;   /* 0 */
+uint8_t %(NodeName)s_obj100D = 0x0;   /* 0 */
 """%texts
 
 #-------------------------------------------------------------------------------
@@ -498,8 +517,8 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
     maxPDOtransmit = 0
     for i, index in enumerate(listIndex):
         texts["index"] = index
-        strDeclareIndex += "  { (const subindex* const)%(NodeName)s_Index%(index)04X, sizeof(%(NodeName)s_Index%(index)04X)/sizeof(%(NodeName)s_Index%(index)04X[0]), 0x%(index)04X },\n"%texts
-        strDeclareSwitch += f"		case 0x%04X: i = %d; %sbreak;\n"%(index, i, indexCallbacks[index])
+        strDeclareIndex += "    { (const subindex *const)%(NodeName)s_Index%(index)04X, sizeof(%(NodeName)s_Index%(index)04X)/sizeof(%(NodeName)s_Index%(index)04X[0]), 0x%(index)04X },\n"%texts
+        strDeclareSwitch += "        case 0x%04X: i = %d; %sbreak;\n"%(index, i, indexCallbacks[index])
         for cat, idx_min, idx_max in categories:
             if idx_min <= index <= idx_max:
                 quick_index["lastIndex"][cat] = i
@@ -514,7 +533,7 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
         for i, (cat, idx_min, idx_max) in enumerate(categories):
             if i == len(categories) - 1:
                 sep = ""
-            strQuickIndex += f"  {quick_index[index_cat][cat]}{sep} /* {cat} */\n"
+            strQuickIndex += f"    {quick_index[index_cat][cat]}{sep} /* {cat} */\n"
         strQuickIndex += "};\n"
 
 #-------------------------------------------------------------------------------
@@ -542,12 +561,12 @@ def GenerateFileContent(Node, headerfilepath, pointers_dict = {}):
 /* The node id                                                            */
 /**************************************************************************/
 /* node_id default value.*/
-UNS8 %(NodeName)s_bDeviceNodeId = 0x%(NodeID)02X;
+uint8_t %(NodeName)s_bDeviceNodeId = 0x%(NodeID)02X;
 
 /**************************************************************************/
 /* Array of message processing information */
 
-const UNS8 %(NodeName)s_iam_a_slave = %(iam_a_slave)d;
+const uint8_t %(NodeName)s_iam_a_slave = %(iam_a_slave)d;
 
 """%texts
     if texts["heartBeatTimers_number"] > 0:
@@ -561,7 +580,7 @@ const UNS8 %(NodeName)s_iam_a_slave = %(iam_a_slave)d;
 /*
 $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 
-                               OBJECT DICTIONARY
+                                OBJECT DICTIONARY
 
 $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 */
@@ -578,32 +597,32 @@ $$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$
 """ + pointedVariableContent
 
     fileContent += """
-const indextable %(NodeName)s_objdict[] = 
+const indextable %(NodeName)s_objdict[] =
 {
 """%texts
     fileContent += strDeclareIndex
     fileContent += """};
 
-const indextable * %(NodeName)s_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks)
+const indextable *%(NodeName)s_scanIndexOD (uint16_t wIndex, uint32_t *errorCode, ODCallback_t **callbacks)
 {
-	int i;
-	*callbacks = NULL;
-	switch(wIndex){
+    int i;
+    *callbacks = NULL;
+    switch(wIndex){
 """%texts
     fileContent += strDeclareSwitch
-    fileContent += """		default:
-			*errorCode = OD_NO_SUCH_OBJECT;
-			return NULL;
-	}
-	*errorCode = OD_SUCCESSFUL;
-	return &%(NodeName)s_objdict[i];
+    fileContent += """        default:
+            *errorCode = OD_NO_SUCH_OBJECT;
+            return NULL;
+    }
+    *errorCode = OD_SUCCESSFUL;
+    return &%(NodeName)s_objdict[i];
 }
 
-/* 
- * To count at which received SYNC a PDO must be sent.
- * Even if no pdoTransmit are defined, at least one entry is computed
- * for compilations issues.
- */
+/*
+    To count at which received SYNC a PDO must be sent.
+    Even if no pdoTransmit are defined, at least one entry is computed
+    for compilations issues.
+*/
 s_PDO_status %(NodeName)s_PDO_status[%(maxPDOtransmit)d] = {"""%texts
 
     fileContent += ",".join(["s_PDO_status_Initializer"]*texts["maxPDOtransmit"]) + """};
@@ -611,7 +630,7 @@ s_PDO_status %(NodeName)s_PDO_status[%(maxPDOtransmit)d] = {"""%texts
 
     fileContent += strQuickIndex
     fileContent += """
-const UNS16 %(NodeName)s_ObjdictSize = sizeof(%(NodeName)s_objdict)/sizeof(%(NodeName)s_objdict[0]); 
+const uint16_t %(NodeName)s_ObjdictSize = sizeof(%(NodeName)s_objdict)/sizeof(%(NodeName)s_objdict[0]);
 
 CO_Data %(NodeName)s_ObjDictData = CANOPEN_NODE_DATA_INITIALIZER(%(NodeName)s);
 
@@ -626,11 +645,12 @@ CO_Data %(NodeName)s_ObjDictData = CANOPEN_NODE_DATA_INITIALIZER(%(NodeName)s);
 #ifndef %(file_include_name)s
 #define %(file_include_name)s
 
+#include <stdint.h>
 #include "data.h"
 
 /* Prototypes of function provided by object dictionnary */
-UNS32 %(NodeName)s_valueRangeTest (UNS8 typeValue, void * value);
-const indextable * %(NodeName)s_scanIndexOD (UNS16 wIndex, UNS32 * errorCode, ODCallback_t **callbacks);
+uint32_t %(NodeName)s_valueRangeTest (uint8_t typeValue, void *value);
+const indextable *%(NodeName)s_scanIndexOD (uint16_t wIndex, uint32_t *errorCode, ODCallback_t **callbacks);
 """%texts
 
     if texts["iam_a_slave"]:
