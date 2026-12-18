@@ -429,8 +429,8 @@ class EditingPanel(wx.SplitterWindow):
         self.PartList = wx.ListBox(choices=[], id=ID_EDITINGPANELPARTLIST,
               name='PartList', parent=self, pos=wx.Point(0, 0),
               size=wx.Size(-1, -1), style=0)
-        StyleListBox(self.PartList)
-        self.PartList.SetFont(GetUILabelFont(9))
+        StyleListBox(self.PartList, monospace=True)
+        self.PartList.SetFont(GetMonoFont(10, bold=False))
         self.PartList.Bind(wx.EVT_LISTBOX, self.OnPartListBoxClick,
               id=ID_EDITINGPANELPARTLIST)
 

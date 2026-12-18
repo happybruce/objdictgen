@@ -41,12 +41,13 @@ UI_MUTED_TEXT = wx.Colour(89, 101, 117)
 UI_ACCENT = wx.Colour(37, 99, 235)
 UI_SELECTION = wx.Colour(219, 234, 254)
 
-def MakeMonospaceFont(point_size=10):
+def MakeMonospaceFont(point_size=10, bold=False):
     font = wx.SystemSettings.GetFont(wx.SYS_DEFAULT_GUI_FONT)
     font.SetPointSize(point_size)
     for face_name in ("Cascadia Mono", "Consolas", "Lucida Console", "Courier New"):
         if font.SetFaceName(face_name):
             break
+    font.SetWeight(wx.FONTWEIGHT_BOLD if bold else wx.FONTWEIGHT_NORMAL)
     return font
 
 def MakeUIFont(point_size=10, bold=False):
@@ -64,8 +65,8 @@ def GetUIFont(point_size=10):
 def GetUILabelFont(point_size=10):
     return MakeUIFont(point_size, bold=True)
 
-def GetMonoFont(point_size=10):
-    return MakeMonospaceFont(point_size)
+def GetMonoFont(point_size=10, bold=False):
+    return MakeMonospaceFont(point_size, bold)
 
 def ApplyTopLevelTheme(window):
     window.SetBackgroundColour(UI_BACKGROUND)
